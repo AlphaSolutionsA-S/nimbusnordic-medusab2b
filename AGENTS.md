@@ -44,7 +44,8 @@ Dev server: `<f> dev`. Architecture check: none (`medusa lint` covers Medusa's o
 ### Tools and vendor documentation
 
 - `atlassian` MCP: Jira. `medusa` MCP: Medusa docs and API signatures (token:
-  `MEDUSA_MCP_TOKEN` user env variable, never a file). `mcloud` CLI: Medusa Cloud. Check a
+  `MEDUSA_MCP_TOKEN` user env variable, never a file; set it with
+  `scripts/set-medusa-mcp-token.ps1`). `mcloud` CLI: Medusa Cloud. Check a
   skill's signature against the vendor docs server before relying on it.
 - MCP servers are configured once, in `ai/mcp.json`; `pnpm ai:check --fix` writes each tool's
   config from it. Never edit `.mcp.json` or another tool's file.
