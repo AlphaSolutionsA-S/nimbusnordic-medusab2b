@@ -18,7 +18,7 @@ registry and boundaries are Tier 0 (`ai/architecture/`); this file adds what the
 - Order API: `src/api/orderapi/**` is called by an Azure Logic App behind APIM with a secret API key
   authenticated as a Medusa user (`src/api/orderapi/middlewares.ts`). The canonical order schema is
   `src/modules/order-ingestion/canonical-order-schema.ts`; artifacts in `issues/NIMBUS-145/` and
-  `issues/NIMBUS-146/`. Changing it is a contract change (full pipeline).
+  `issues/NIMBUS-146/`. Changing it is a contract change (full flow).
 - Company authorization for store routes: `src/api/middlewares/ensure-role.ts`
   (`authorizeCompanyAccessWorkflow`); security negative tests in
   `integration-tests/http/security/security-boundaries.spec.ts`.

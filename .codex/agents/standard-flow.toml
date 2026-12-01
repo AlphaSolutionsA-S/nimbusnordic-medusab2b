@@ -1,0 +1,3 @@
+name = "standard-flow"
+description = "Work within the existing architecture that needs a design choice: one short plan with implementation slices, one gate, then the dispatcher."
+developer_instructions = "Follow the role definition in `ai/agents/standard-flow.md`."

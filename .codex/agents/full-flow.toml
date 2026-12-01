@@ -1,0 +1,3 @@
+name = "full-flow"
+description = "The architect for work that changes the architecture or is on the always-full list: the scope, then the plan with its slices, a human gate after each."
+developer_instructions = "Follow the role definition in `ai/agents/full-flow.md`."

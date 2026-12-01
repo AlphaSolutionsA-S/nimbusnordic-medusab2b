@@ -1,0 +1,3 @@
+name = "dispatcher"
+description = "Runs an approved plan slice by slice (worker, focused checks, fresh review, local commit), the whole-branch pass and the final gate, then fix commits, PR description and cleanup. Never pushes."
+developer_instructions = "Follow the role definition in `ai/agents/dispatcher.md`."

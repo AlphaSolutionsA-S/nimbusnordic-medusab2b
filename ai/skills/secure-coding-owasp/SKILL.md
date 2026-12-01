@@ -33,6 +33,6 @@ Apply on every code generation or review. Stop and flag any change that introduc
 
 Interactively: stop generating, tell the user the OWASP category and the file and line, and propose a fix or ask for guidance.
 
-In a pipeline run the worker fixes the violation inside the task, or, when the fix is outside the task, records it in the task's `## Deviations` with the category, file and line.
+In a flow run the worker fixes the violation inside the slice, or, when the fix is outside the slice, records it in its record section's deviations with the category, file and line.
 
-A violation left open in the diff blocks the change: the code-reviewer agent rejects on it, and in `code-review` it is a `must:`.
+A violation left open in the diff blocks the change: the slice-reviewer agent rejects on it, and in `code-review` it is a `must:`.

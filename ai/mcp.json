@@ -1,0 +1,22 @@
+{
+  "servers": {
+    "atlassian": {
+      "transport": "http",
+      "url": "https://mcp.atlassian.com/v2/mcp",
+      "purpose": "reading and updating Jira issues",
+      "names": { "github-copilot-vscode": "com.atlassian/atlassian-mcp-server" }
+    },
+    "medusa": {
+      "transport": "http",
+      "url": "https://docs.medusajs.com/mcp",
+      "purpose": "current Medusa documentation and API signatures",
+      "requires": "Medusa Cloud (the server is only available to Medusa Cloud users)",
+      "auth": {
+        "header": "Authorization",
+        "format": "Bearer <token>",
+        "env": "MEDUSA_MCP_TOKEN",
+        "description": "Medusa docs MCP token (Medusa Cloud)"
+      }
+    }
+  }
+}

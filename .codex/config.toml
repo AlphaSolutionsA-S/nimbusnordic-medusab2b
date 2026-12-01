@@ -1,3 +1,14 @@
+# Root AGENTS.md carries the 4.0 harness context and Tier 0 (about 40 KB); Codex stops reading
+# past this many bytes. Keep equal to limits.agents_md_bytes in ai/harness.json.
+project_doc_max_bytes = 65536
+
+# mcp:begin (generated from ai/mcp.json by ai:check --fix; do not edit)
+
+[mcp_servers.atlassian]
+url = "https://mcp.atlassian.com/v2/mcp"
+
 [mcp_servers.medusa]
 url = "https://docs.medusajs.com/mcp"
-http_headers = { Authorization = "Bearer tkn_endusr_01KWV4KMDWG46B0A3ZPGCCKDD3_9af5a8ea03eea0c2b4969c63f328dd0321ff67d3d04499d252063c6ed7a30676" }
+bearer_token_env_var = "MEDUSA_MCP_TOKEN"
+
+# mcp:end

@@ -12,5 +12,5 @@ App `apps/storefront` (`@b2b-starter/storefront`), Next.js 15.5 App Router, Reac
   client-sent `X-NEXT-INTL-LOCALE`; `src/i18n/request.ts` picks the language from the
   country-language publication (`lib/data/country-languages.ts`).
 - Payments in checkout: Stripe (`@stripe/react-stripe-js`) and PayPal (`@paypal/react-paypal-js`)
-  under `src/modules/checkout/components/payment*`; payment work is always the full pipeline.
+  under `src/modules/checkout/components/payment*`; payment work is always the full flow.
 - Do not copy: `src/app/[countryCode]/(main)/products/[handle]/page.tsx` (SDK call in the page).

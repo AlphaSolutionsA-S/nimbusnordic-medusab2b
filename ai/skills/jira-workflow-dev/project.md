@@ -4,8 +4,7 @@ These add to `SKILL.md` and win where the two differ.
 
 ## Component `Customer Portal`
 
-Every NIMBUS issue carries the component `Customer Portal`, including the sub-tasks the
-`implementation-planner` creates per plan task.
+Every NIMBUS issue carries the component `Customer Portal`, including any sub-task or child task.
 
 - **Create:** add `"components": [{ "name": "Customer Portal" }]` to every create payload (issue,
   bug, sub-task, child task).

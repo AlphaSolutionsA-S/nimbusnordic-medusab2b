@@ -21,6 +21,11 @@ Use Medusa's workflow or step before your own (core workflows emit events raw se
 add no pre-check, dedup, retry or compensation around it without evidence it lacks that guarantee.
 Extend core flows through `apps/backend/src/workflows/hooks/`, never by copying them.
 
+`data-core-write-workflows`: a create, update or delete of a core entity (product, variant,
+category, sales channel, price, order) goes through its core workflow from a step with `runAsStep`,
+never the module service, so its events, links and hooks run; a bulk sync uses the batch workflow.
+A service write needs verified evidence that no workflow covers it, and a comment saying so.
+
 ## Reading core data
 
 - `data-schema-vs-model`: generated types don't prove `query.graph()` resolves a field; where it is

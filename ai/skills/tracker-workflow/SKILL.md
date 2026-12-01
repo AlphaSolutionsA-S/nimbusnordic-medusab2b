@@ -12,7 +12,7 @@ Operations table saying how each step below is done there, and its pitfalls. Whe
 "fetch the issue", "move it to in progress" or "create a child item", do it the way that table says.
 Tool names differ between harnesses, so both skills name operations, not tool ids.
 
-With several tracker instances, the pipeline agents use the primary one named in `ai/AGENTS.md`
+With several tracker instances, the flow agents use the primary one named in `ai/AGENTS.md`
 (section Tracker); interactively, use the one that owns the work.
 
 Never move an issue to its final state without first adding a closing comment (§ E). It is the most
@@ -34,7 +34,7 @@ checking assignee and state.
 4. Once steps 1–3 are done for an issue, treat it as checked in and skip them on later edits in the
    same session.
 
-This section is interactive. In a pipeline run the agents make the state changes of § F instead.
+This section is interactive. In a flow run the agents make the state changes of § F instead.
 
 ## B. Commit messages
 
@@ -59,7 +59,7 @@ Finding the issue:
   the text can strip them (the tracker skill says how). To add information, add a comment; comments
   never touch the description. Other field edits (assignee, state, labels, links, title) are safe. If
   the user asks for a rewrite, warn about the screenshots and get explicit confirmation first.
-- During a pipeline run agents add comments only; a needed rewrite goes into the deviation report's
+- During a flow run agents add comments only; a needed rewrite goes into the deviation report's
   open questions.
 
 ## D. Repo-side documentation
@@ -93,12 +93,12 @@ each to the other.
    is not enough (engineers lose the detail). When a slug folder is renamed to the key, update the
    links that point into it.
 
-In a pipeline run nothing is registered: a defect or requirement found outside the task is raised
+In a flow run nothing is registered: a defect or requirement found outside the task is raised
 for the human, who decides at the gate whether to register it.
 
 ### Plan for small work
 
-Pipeline work gets its `plan.md` from the `implementation-planner`; quick-fix work has its own
+Standard and full-flow work gets its `plan.md` from its planning agent; light-flow work has its own
 `task.md` and `change-report.md`. Small work done by hand gets this short `plan.md`; its Verification table follows
 `prove-it-works` where installed:
 
@@ -151,21 +151,28 @@ Then move it to its final state. If the user asks to "close" or "mark done", add
 
 When an agent flow runs on an issue, the tracker is the source of truth for what was agreed and how it
 changed. The case folder's files stay in the repo (§ D); the tracker gets short comments in plain
-language, one per event, readable by someone who never opens the repo. No file paths except full links
-built as in § C, no code, no task numbers. The agents record these events without asking; the human
+language, readable by someone who never opens the repo. No file paths except full links built as in
+§ C, no code, no slice or task numbers. The agents record these events without asking; the human
 gates are the flows' own.
 
-| Event (raised by) | Action |
+The tracker is written only at milestones. Slice or task starts, routine progress, review passes and
+local commits are not tracker events.
+
+| Milestone | Action |
 |---|---|
-| Issue created (`triage`) | Create the issue from triage's draft, only after the human's yes: a business-facing summary, with the case folder linked as in § C |
-| Quick-fix started (`quick-fix`) | Move the issue to in progress. Comment: the cause (bugs) or goal, and the planned change, in plain language |
-| Quick-fix done (`quick-fix`) | Closing comment (§ E) with the cause, the change, the commit, the path to `change-report.md` and what still needs checking after deploy; move the issue to review. Final state only after that check |
-| Scope approved (`scoper`) | Create the issue if needed. Comment: the business rules, key decisions and open questions. Move it to the ready state |
-| Agreed rule or decision changed (`scoper`, `implementation-planner`) | Comment: what changed, why, and who decided |
-| Plan approved (`implementation-planner`) | Create one child item per plan task (the tracker skill's "create a child item"; follow the project's convention if it has one). Title: the task title; description: its goal in plain language. Return the keys for the manifest. Then comment on the scope issue: the decisions new in the plan, and each open question with the human's answer |
-| Implementation started (`task-dispatcher`) | Move the scope issue to in progress |
-| Task started / committed / failed (`task-dispatcher`) | Started: move the task's item to in progress. Committed: closing comment with branch and commit (§ E), then its final state. Failed: comment with the failure notes; leave it open |
-| Implementation gate (`task-dispatcher`) | Comment: the deviations from the plan that were accepted, and each open question with its answer |
-| Branch ready for review (`task-dispatcher`) | Move the scope issue to review. The closing comment (§ E) comes when it moves to its final state |
+| Case registered (triage) | Create the issue from triage's draft, only after the human's yes: a business-facing summary, with the case folder linked as in § C |
+| Work starts (the first flow step) | Move the issue to in progress. Comment: the cause (bugs) or goal, and the planned change, in plain language |
+| Scope or plan approved, when it changes what the issue says | Comment: the business rules, key decisions and open questions with the human's answers. Child items only where the project's convention asks for them (the tracker skill's "create a child item"); they close with the issue |
+| An agreed rule or decision changes | Comment: what changed, why, and who decided |
+| A blocker needs someone outside the flow | Comment: what is blocked and what answer or access is needed, from whom |
+| Final result | Closing comment (§ E): the change, the commit, what was verified and what still needs checking after deploy. Where the project's proof setting applies, add the observations and how to repeat the check (the request or URL, what to read, the expected value), with nothing personal in them. Move the issue to review; its final state only after the after-deploy check |
 
 Fetch the valid states or transitions before changing one. Comments never edit the description (§ C).
+
+**Tracked, but the tracker can't be reached** (no access in this session, or policy blocks the write):
+write each milestone as a paste-ready text block in the case folder (`tracker-updates.md`, newest
+last, each block headed with the milestone and the date) and tell the human it is there. Paste-ready
+means plain text that reads right in the tracker as it is; never a block the human has to edit.
+
+**Not tracked** (the case says `Jira: no` or the tracker's equivalent): no tracker writes and no
+paste-ready blocks; the case folder is the history.

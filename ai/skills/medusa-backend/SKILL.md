@@ -48,8 +48,8 @@ load its reference:
 
 ## Architecture Audit Checklist
 
-The implementation-planner verifies every planned design against this before writing task files; the
-code-reviewer uses it on the diff. Each item is a rule ID from the Quick Reference below, a section of
+The planning flow verifies every planned design against this before writing the slices; the
+slice-reviewer uses it on the diff. Each item is a rule ID from the Quick Reference below, a section of
 this skill, or a Tier 0 rule (`lock-*` and `NO_LOCKING_IN_ROUTES` in `boundaries.md`;
 `NO_UNKNOWN_CAST`, OOTB first and Types in `medusa-boundary.md`).
 
@@ -65,6 +65,7 @@ this skill, or a Tier 0 rule (`lock-*` and `NO_LOCKING_IN_ROUTES` in `boundaries
   `logic-collect-item-errors`, `logic-partial-failure-status`, `logic-diff-batch-updates`,
   `logic-delta-since`
 - Data access: `data-service-async`, `data-service-transaction`, `data-core-read-workflows`,
+  `data-core-write-workflows`,
   `data-schema-vs-model`, `data-no-core-internals`, `arch-module-isolation`, `data-query-graph`,
   `data-query-index`, `data-linked-filtering`, `data-no-js-filter`, `data-no-computed-filter`,
   `data-price-format`, `data-dedup-set`, `data-migrations-required`
@@ -120,6 +121,7 @@ this skill, or a Tier 0 rule (`lock-*` and `NO_LOCKING_IN_ROUTES` in `boundaries
 ### 5. Data Access Patterns (MEDIUM)
 - `data-price-format` - (CRITICAL) Medusa stores prices as-is (49.99 is stored as 49.99, not in cents). Never multiply by 100 when saving or divide by 100 when displaying
 - `data-core-read-workflows` - A substantive read of a core entity goes through its core read workflow (`getOrderDetailWorkflow`, `getOrdersListWorkflow`, …), not `query.graph()`; narrow scope/existence checks are commented exemptions — `reference/medusa-boundary.md#reading-core-data`
+- `data-core-write-workflows` - A create, update or delete of a core entity goes through its core workflow (`updateProductsWorkflow`, `batchProductsWorkflow`, the product-category workflows, …) via `runAsStep`, never the module service, so events, links and hooks run; a service write needs verified evidence that no workflow covers it, and a comment — Tier 0 `medusa-boundary.md`, OOTB first
 - `data-schema-vs-model` - A field in the generated types is not evidence that `query.graph()` resolves it; what matters is where it is computed (module service: yes; core-flows workflow: never; wrong path: silent `undefined`) — `reference/medusa-boundary.md#reading-core-data`
 - `data-service-async` - Every public module-service method is `async` or returns a Promise — `reference/medusa-boundary.md#module-service-constraints`
 - `data-service-transaction` - A custom service method that touches the database is a public `@InjectManager()` method calling a protected `name_` method with `@InjectTransactionManager()`, both with a last `@MedusaContext() sharedContext` — `reference/custom-modules.md#2-service`

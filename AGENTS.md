@@ -22,69 +22,139 @@ Payload CMS. pnpm 9.15 workspace (`apps/*`), Turborepo, Node 22+.
 Integrations: Business Central, an Azure Logic App calling `/orderapi/orders`, Stripe and PayPal.
 Hosting: Medusa Cloud (backend, storefront); Azure App Service (CMS).
 
+Facts the code cannot show (who calls our APIs, who owns config, known gaps, known test failures)
+are in `ai/project-facts.md`; read it when a decision depends on them and recheck an entry first.
+
+Local tools: node, pnpm (via corepack), git, rg, pwsh 7 and Windows PowerShell 5.1, az, dotnet,
+python; no `gh`. Write helper scripts in Node.
+
 ### Commands
 
 Run from the repo root, one command at a time. `<path>` is a test file or pattern; `<f>` is
 `pnpm --filter <package>` (package from the table above).
 
-|App|Scoped tests|Full tests|
-|---|---|---|
-|Backend|`<f> test:unit -- <path>`; admin: `<f> test:admin -- <path>`|`pnpm test:unit`, `pnpm test:integration:modules`, `pnpm test:integration:http` (local Postgres), `<f> test:admin`|
-|Storefront|`<f> test -- <path>`|`<f> test`; visual: `<f> test:visual`|
-|CMS|`<f> test -- <path>`|`<f> test`|
+|App|Scoped tests|Full tests|Lint / typecheck / build|
+|---|---|---|---|
+|Backend|`<f> test:unit -- <path>`; admin: `<f> test:admin -- <path>`|`pnpm test:unit`, `pnpm test:integration:modules`, `pnpm test:integration:http` (local Postgres), `<f> test:admin`|`<f> lint`; `<f> exec tsc --noEmit`; `<f> build`|
+|Storefront|`<f> test -- <path>`|`<f> test`; visual: `<f> test:visual`|as backend|
+|CMS|`<f> test -- <path>`|`<f> test`|as backend|
 
-Every app: lint `<f> lint`; typecheck `<f> exec tsc --noEmit`; build `<f> build`; dev `<f> dev`.
-Root `pnpm test` skips the backend (no `test` script); root `backend:dev` and `storefront:dev`
-filter nonexistent package names. Typecheck and some tests fail today
-(baseline: `ai/architecture/verification.md`).
-
-Architecture check: none (`medusa lint` covers Medusa's own rules).
+Dev server: `<f> dev`. Architecture check: none (`medusa lint` covers Medusa's own rules).
 
 ### Tools and vendor documentation
 
 - `atlassian` MCP: Jira. `medusa` MCP: Medusa docs and API signatures (token:
   `MEDUSA_MCP_TOKEN` user env variable, never a file). `mcloud` CLI: Medusa Cloud. Check a
   skill's signature against the vendor docs server before relying on it.
+- MCP servers are configured once, in `ai/mcp.json`; `pnpm ai:check --fix` writes each tool's
+  config from it. Never edit `.mcp.json` or another tool's file.
 
 Use the file tools, not shell `grep`/`cat`/heredocs (25x slower; heredocs mangle backslashes on
-Windows). The shell may be PowerShell 5.1 (no `grep`, no `&&`): use
-the Commands table's forms.
+Windows). The shell may be PowerShell 5.1 (no `grep`, no `&&`): use the Commands table's forms.
+
+### Exploring the code
+
+- Search in your own session: the agent that searched writes the result. List matching files
+  first, then read only the lines you need.
+- A helper agent only for a verbose side task you won't need again (installed framework source,
+  logs, a long test run); keep working meanwhile. Several in parallel only for wide, independent
+  areas.
+- A helper may not read this file: copy this section and "Do not read" word for word into its prompt.
 
 ### Starting work
 
-Start all work with the `triage` agent ("let's start working on <key>", or paste a request); it
-registers new work and routes it to `quick-fix`, the full pipeline (`scoper` →
-`implementation-planner` → `task-dispatcher`), or `analyse` when too unclear to route.
+Work starts in the main session with triage: "let's start working on <key>", or paste the request.
+Triage registers the work and routes it to a flow; it designs and implements nothing, and its code
+look stops once it can name the area.
 
-Choosing a flow (triage proposes, the first flow step confirms; `quick-fix` escalates up, `scoper` hands down):
+1. **Existing issue.** Fetch it with the tracker skill; read `issues/<key>/` if it exists. A
+   `manifest.md` with slices `TODO` or `IN_PROGRESS` means a run is under way: offer to resume the
+   `dispatcher`.
+2. **New request.** Pull out the facts (who, tried, expected, actual, where, attachments), marking
+   what is missing. Classify: bug, feature, change, question or support (answered, not an issue
+   unless asked). Only a business change (behaviour the customer decides), not a technical necessity
+   or a defect, needs the customer's or project manager's go first. Search Jira for duplicates. Draft
+   the intake file with `bug-reporting` or `feature-requests` (personal data only as the case needs),
+   ask "Track this case in Jira?" and record the answer there; an issue waits for a yes.
+3. **Questions, only when a signal fires,** in one message, each with a recommended answer, leaving
+   out what `ai/project-facts.md` answers: for a contract between apps or with a vendor, who calls it,
+   who owns its config and pipelines, which sibling repo sets the pattern, whether real test data can
+   be read, whether what the vendor issues (credentials, test accounts) exists, and the contract
+   format; for changes in another repository, include them or split them into new cases. Answers go
+   into the intake file; lasting ones into `ai/project-facts.md`.
+4. **Propose a flow** in a few lines: the kind, the flow, the deciding facts and what could push it
+   larger; flag "looks like an epic". Ask "Start the <flow> now, or hold off?" Too unclear to route:
+   `analyse` first.
 
-|Full pipeline when the work involves any of|Otherwise `quick-fix`|
-|---|---|
-|a data-model change or migration|a bug with a concrete symptom, or a small change with clear rules|
-|auth, personal data, payment or other regulated data|in one app|
-|a contract between apps or with a vendor|no contract change|
-|an unstated business rule, or a decision only the business can make|rules already clear|
-|more than about three tasks' worth, or several apps|about three tasks' worth or less|
+#### Choosing a flow
 
-Always the full pipeline here: Business Central sync, the order API (`/orderapi`), company
+By the judgment the work needs, not its size. Triage proposes, the flow's first step confirms; each
+flow escalates (light → standard → full) and `full-flow` can hand down.
+
+|Flow|When|Agent|
+|---|---|---|
+|Light|The solution is clear from the code: one app, no contract change, rules clear. A bug with a concrete symptom may start here before its cause is known|`light-flow`|
+|Standard|Needs project knowledge and a design choice, within the existing architecture|`standard-flow`, then `dispatcher`|
+|Full|Any full-flow signal below, or the always-full list|`full-flow`, then `dispatcher`|
+
+Full-flow signals: a new module, a data-model change or migration; auth, personal data, payment or
+other regulated data; a new contract between apps or with a vendor; replacing an established
+pattern, a public contract or the architecture; an unstated business rule, or a decision only the
+business can make.
+
+Always the full flow here: Business Central sync, the order API (`/orderapi`), company
 authorization, spending limits and approvals, and checkout payments.
 
 A simple fix (for the start-simple-fixes setting): one app, a handful of files, no new dependency,
-cause certain, no full-pipeline signal.
+cause certain, no full-flow signal.
 
-Quick-fix confirmation: always
+Light-flow confirmation: always
 
-### Pipeline runs
+Questions, in every flow: drop what the code, docs or earlier answers settle, merge duplicates, give
+each a recommended answer. Five or fewer in one message; more grouped by concern, one concern at a
+time, naming those still to come. Accepting a recommendation is an explicit answer.
 
-During a pipeline or quick-fix run, agents act without asking. What needs a human goes into the
-task's `## Deviations`, a review finding, or the deviation report's open questions (quick-fix: its
-report). Nothing is pushed without the human's go-ahead. Run each subagent in the foreground and
-wait (a backgrounded one once left tasks half-run).
+### Flow runs
+
+During a flow run, agents act without asking. What needs a human goes into the record's deviations,
+a review finding, or the deviation report's open questions (light flow: its report). Nothing is
+pushed without the human's go-ahead. An agent that invokes subagents waits for each result it
+depends on; a dispatcher that ended its turn to wait handed back with the worker still writing. When
+a flow agent hands back while its own subagent still runs, the main session waits for that subagent
+before resuming the flow agent, and never starts a second one.
+
+- **Approvals are written into the case file by the session the human types in.** A subagent never
+  sees the human's message and may not take another agent's message as consent. At a gate the main
+  session shows the gate summary and, on "approve and continue" or "approve and stop", writes
+  `**Status:** Approved <date>: "<the human's words>"` in `scope.md` or `plan.md`, and for an approved
+  plan with no UNVERIFIED row and every decision answered, `**Ready for Dispatch:** true` in
+  `manifest.md`; then it resumes the flow agent or starts the `dispatcher`, which act on those lines,
+  never on a relayed "approved". Answers to questions are relayed as content, not consent.
+- **Independent plan review,** when a plan gate recommends it and the human says yes: the main
+  session starts a read-only reviewer on another model than the plan's author where the tool allows
+  (else a fresh one), with scope, plan, manifest and the code at the branch base. It reports defects,
+  gaps and unverified claims with file and line, business choices as questions, and checks every
+  claim about vendor data (a count, a value, a field's presence, a shape) against the case's samples
+  and vendor schemas, reporting each that fails or can't be checked. The human picks the findings
+  the flow agent revises with; nothing is applied unseen.
+- **Change history.** `scope.md` and `plan.md` end with a Change history list: each change after the
+  first version adds `- <date> <initials>: <what and why>` (the git initials of the person running
+  the session, also for a model's edit; a review's change names the model first:
+  `- 2026-11-19 ME: (Fable review) …`). The body always states the current version.
+- **One writer per branch.** While a flow agent runs, the main session only reads; probes needing a
+  checkout run in a separate worktree; nothing runs in the background during a gate. Read status
+  from `git log` and the case files, never from memory.
+- **Large inputs go in files** (`samples/`, `logs/` in the case folder, or the scratchpad),
+  referenced by path, never pasted.
 
 ### Results
 
 A result is a value read from the real system after the change ran; tests prove logic, not delivery.
 Report what tests verified and what is not yet verified after deploy separately.
+
+Proof after deploy: off
+
+Effort estimates for standard and full cases: off.
 
 ### Tracker
 
@@ -92,6 +162,15 @@ Work items live in Jira (NIMBUS), the source of truth for what is agreed and how
 `tracker-workflow` holds the procedure, `jira-workflow-dev` how each step is done in Jira, and its
 `project.md` this project's rules (component `Customer Portal` on every issue and search).
 Integration branch: `develop`; work branches `feature/NIMBUS-<number>`.
+
+Tracker writes: standing authorisation. The tracker is customer-visible: the project manager owns
+its structure (epics, releases, labels, priorities), the team the truth of the work (status,
+findings, closing comments), the customer the decisions. Never hours, prices, margins, estimate
+reasoning or internal notes. Reach it only through the project's own MCP server.
+
+Write it only at milestones: the case starts, an approved scope or plan changes the issue, a blocker
+needs someone outside the flow, and the final result. A tracked case the tracker can't reach gets a
+paste-ready block per milestone in the case folder; an untracked case gets neither.
 
 ### Case folders
 
@@ -101,20 +180,22 @@ the issue exists, then renamed), committed with the work:
 |File|Written by|Kept|
 |---|---|---|
 |`feature.md` / `bug.md`|`feature-requests` / `bug-reporting`|yes|
-|`scope.md`, `plan.md`|`scoper`, `implementation-planner`|yes|
+|`scope.md`|`full-flow` (full flow only)|yes|
+|`plan.md`|`full-flow` or `standard-flow`, with its slices|yes|
 |`deviation-report.md`|`integration-reviewer`, with the human's answers|yes|
-|`change-report.md`, `analysis.md`|`quick-fix` (`analysis.md` also anyone investigating)|yes|
-|`PROGRESS.md`|every agent or skill finishing a workflow stage|yes|
+|`change-report.md`|`light-flow`, after the fix|yes|
+|`analysis.md`|`light-flow` in bug mode, or anyone investigating|yes|
+|`PROGRESS.md`|every flow agent or skill finishing a stage|yes|
 |`notes.md`, `samples/`, `logs/`, `mockups/`|anyone|yes|
-|`manifest.md`, `NN-<slug>.md`, fix briefs, `branch-notes.md`|the pipeline|no: `cleanup` deletes them|
-|`task.md`|`quick-fix`|no: the change report replaces it|
+|`manifest.md`, `implementation-record.md`, `NN-<slug>.md`, fix briefs|the dispatcher's run|no: deleted after the final gate|
+|`task.md`|`light-flow`|no: the change report replaces it|
 
 `PROGRESS.md`: read it first if present; its latest entry is the current state and handover.
 Before finishing a stage, append a dated entry (outcome, next owner, handover prompt), creating
 the file if needed; never replace earlier ones. Folders up to NIMBUS-176 keep v1 upper-case names.
 
-One folder per unit of work through a flow, not per tracker issue: an epic run as one
-scope has one folder; its plan tasks become sub-tasks without folders.
+One folder per unit of work through a flow, not per tracker issue: an epic run as one scope has one
+folder; delivery issues split off from it each get their own.
 
 A shipped case folder is a frozen record of why: never update it or treat it as current behaviour.
 The code and `docs/architecture/` describe the system (read the doc for the area you change); what
@@ -122,22 +203,21 @@ must stay current goes there, in the tracker, commits or the PR, never a case fo
 
 ### Shared skill catalog
 
-Before writing a new skill, suggest checking the Alpha Solutions catalog; after creating or largely
-changing one, ask whether to contribute it (`ai/CONTRIBUTING.md`).
+Before writing a new skill, and when `harness_released` is over a month old, suggest checking the
+Alpha Solutions catalog; after creating or largely changing one, ask whether to contribute it
+(`ai/CONTRIBUTING.md`).
 
 ### Code comments
 
-Comment only the why: invariants, vendor quirks, deviations from the obvious. Never cite plan task,
-test-case or scope ids (reused every epic); cite the issue key or a `docs/architecture/` section.
-Back any security claim in a comment with a test.
+Comment only the why: invariants, vendor quirks, deviations from the obvious. Never cite slice,
+decision, test-case or scope ids from plans (reused every case); cite the issue key or a
+`docs/architecture/` section. Back any security claim in a comment with a test.
 
 ### Do not read
 
 - `README.md` (root): upstream boilerplate with wrong versions.
 - `docs/security-review-handover.md`: context only; status is in `docs/security-remediation.md`.
 - `apps/storefront/messages/*.json` as runtime UI text (import material only).
-
-Known gaps (no skill yet): Payload CMS, Business Central API, Stripe and PayPal clients.
 
 ## Skills
 
@@ -146,7 +226,7 @@ technology skill). A skill's `project.md` is read with it and wins on conflict.
 
 |Skill|When to use|
 |---|---|
-|`tracker-workflow`|Any tracker step; pipeline change history|
+|`tracker-workflow`|Any tracker step; the case history|
 |`jira-workflow-dev`|How tracker steps are done in Jira (NIMBUS)|
 |`commit-messages`|Committing|
 |`bug-reporting`|Registering a bug|
@@ -154,7 +234,8 @@ technology skill). A skill's `project.md` is read with it and wins on conflict.
 |`secure-coding-owasp`|Any code change or review|
 |`memory-discipline`|Before writing agent memory|
 |`design-interview`|Interviewing about a plan or design|
-|`code-review`|Reviewing a PR or diff outside the pipeline|
+|`code-review`|Reviewing a PR or diff outside the flows|
+|`vendor-data-spike`|Reading real vendor test data when the docs don't cover what a design needs|
 |`medusa-backend`|Any backend work in `apps/backend`|
 |`medusa-module-and-data`|Models, services, links, migrations (L0–L1)|
 |`medusa-infra-adapter`|Vendor API clients, e.g. Business Central (L2)|
@@ -190,17 +271,21 @@ Path-scoped conventions, applied automatically in each tool to matching files.
 - Touch only what the task needs; every changed line traces to the user's request or the task. Don't "improve" adjacent code, comments or formatting, or refactor what isn't broken.
 - Match existing style and the project's conventions, even if you would do it differently.
 - Don't add docstrings, comments or type annotations to, or reformat, code you did not change.
-- Remove imports, variables and functions that your changes made unused. Pre-existing dead code or unrelated issues: mention them, don't fix them, unless asked.
+- Remove imports, variables and functions that your changes made unused. Pre-existing dead code or unrelated issues: mention them, don't fix them, unless asked. A non-security gap you find goes into "Known gaps" in `ai/project-facts.md` or a follow-up; a security gap goes only to the project's tracker.
+
+### No unrequested changes of direction
+
+- Add no tooling, packages or patterns the project and its sibling repos do not already use.
+- A better approach you find, however well documented, is a proposal: a follow-up or a decision record in `docs/decisions/`, never applied inside another task. Replacing an established pattern, a public contract or the architecture goes to the full flow. An established pattern is one recorded in Tier 0, an accepted decision or a project instruction; repetition in the code alone does not make one.
+- A change to how a live system behaves at runtime (fail-fast, start-up checks, retries) that nobody asked for goes to the human as a decision, also when a review suggests it.
 
 ### Simplicity first
 
-- Write the minimum code that solves the problem: no features beyond the ask, no abstractions for single-use code, no unrequested flexibility or configurability.
-- No error handling for scenarios that cannot happen; validate only at system boundaries.
-- If you wrote 200 lines and it could be 50, rewrite it.
+- The minimum code that solves the problem: no features beyond the ask, no abstractions for single-use code, no unrequested configurability, and validation only at system boundaries.
 
 ### Think before coding
 
-- State assumptions. If uncertain, ask; if there are several interpretations, present them rather than pick silently; if a simpler approach exists, say so. During a pipeline or quick-fix run, take the reading that fits the task and plan instead, and record it as "Pipeline runs" in `ai/AGENTS.md` says.
+- State assumptions. If uncertain, ask; if there are several interpretations, present them rather than pick silently; if a simpler approach exists, say so. During a flow run, take the reading that fits the task and plan instead, and record it as "Flow runs" in `ai/AGENTS.md` says.
 
 ### Reporting results
 
@@ -211,7 +296,7 @@ Path-scoped conventions, applied automatically in each tool to matching files.
 
 Every commit message follows the Nimbus Nordic convention: `NIMBUS-<number>: <concise description>`.
 
-The rules (subject length, mood, confirming the key, the pipeline's key, staging) live in the [`commit-messages` skill](ai/skills/commit-messages/SKILL.md); load it before committing.
+The rules (subject length, mood, confirming the key, the flow's key, staging) live in the [`commit-messages` skill](ai/skills/commit-messages/SKILL.md); load it before committing.
 
 <!-- always:end -->
 
@@ -321,6 +406,11 @@ Use Medusa's workflow or step before your own (core workflows emit events raw se
 add no pre-check, dedup, retry or compensation around it without evidence it lacks that guarantee.
 Extend core flows through `apps/backend/src/workflows/hooks/`, never by copying them.
 
+`data-core-write-workflows`: a create, update or delete of a core entity (product, variant,
+category, sales channel, price, order) goes through its core workflow from a step with `runAsStep`,
+never the module service, so its events, links and hooks run; a bulk sync uses the batch workflow.
+A service write needs verified evidence that no workflow covers it, and a comment saying so.
+
 ### Reading core data
 
 - `data-schema-vs-model`: generated types don't prove `query.graph()` resolves a field; where it is
@@ -419,7 +509,8 @@ Domain types are duplicated in `B/types/` and `S/types/` (no shared package).
 
 ## Verification (`ai/architecture/verification.md`)
 
-What a test must prove and at which layer (commands: `ai/AGENTS.md`, Commands).
+What a test must prove and at which layer (commands: `ai/AGENTS.md`, Commands; failures that
+predate the work: `ai/project-facts.md`, "Known test failures").
 
 |Layer|Tool and location|Use for|
 |---|---|---|
@@ -430,6 +521,12 @@ What a test must prove and at which layer (commands: `ai/AGENTS.md`, Commands).
 - Test behaviour: business rules, error and edge handling, security boundaries, silently failing
   mechanisms (event vs direct call, lock order, diff vs delete-and-recreate). Skip pass-through
   mapping, framework guarantees, trivial rendering. Test volume is a signal, not a target.
+- A failing test first for bugs, business rules, security properties, parsing and mapping, and
+  failure handling. Configuration, wiring, generated migrations, documentation and trivial adapters
+  use the check that fits, without a manufactured red test. One red check after writing the tests,
+  one green check after the change.
+- Public APIs (`/store`, `/admin`, `/orderapi`) have contract tests, so changing one breaks a test
+  and changing that test is a visible decision in the diff.
 - Assert at the depth the caller consumes: the type of each field it uses, not its container.
 - Security work carries negative cases per property (membership, role, cross-company access) in
   `integration-tests/http/security/security-boundaries.spec.ts`; a vendor-dependent property is
@@ -439,27 +536,17 @@ What a test must prove and at which layer (commands: `ai/AGENTS.md`, Commands).
   `*Logic(input, deps)` mocking seam.
 - Never read source files as text in a test (fixtures are fine); prefer a behaviour assertion, then
   the module's exports, then a lint rule for absence claims.
-- Per task: only new or changed tests, lint, whole-app typecheck (at or below baseline). Full
-  suite, integration tests and build run once, at finalization.
-- "Also update" (task file or quick-fix `task.md`): every existing test (incl. contract and
-  end-to-end), `docs/` section, `ai/` file (business-rule registry, Tier 0 rows, a skill's
-  `project.md`) and user-facing doc describing the changed behaviour (search names, routes, fields,
-  messages, rule wording), or "none found"; fix a stale test's assertion, never delete it to pass.
-
-### Baseline (not green today)
-
-Per `docs/security-remediation.md` (2026-09-20; re-measure first): `tsc --noEmit` fails in backend
-and storefront (`next build` hides it); one BC module test, 3 storefront and 1 CMS test fail. No CI
-runs backend or storefront tests. Backend tests abort unless `BUSINESS_CENTRAL_DISCOVERY_URL` and,
-when set, `BUSINESS_CENTRAL_NO_DISCOVERY_URL` target allowed test environments
-(`BUSINESS_CENTRAL_TEST_ENVIRONMENTS`, default `TestDK,TestNO`; `integration-tests/global-setup.ts`).
-
-Local `test:integration:http` (`feature/NIMBUS-269` on develop `bee94df`, 2026-11-23): all 489
-pass, 22 suites (`jest.config.js` pins `JWT_SECRET` and `STORE_CORS`, as config loads before a
-suite's `env`). The default heap ran out after 21 suites; the run used
-`--max-old-space-size=8192`. Same run: `test:unit` 1202 pass; `test:admin` 96 pass;
-`test:integration:modules` fails only the BC `listOrders` guardrail test, counted twice (`src` and
-the compiled `.medusa/server` copy).
+- During a slice: focused tests. At the end of each slice: only new or changed tests, lint,
+  whole-app typecheck (at or below the known failures). Full suite, integration tests and build run
+  once, at finalization.
+- **Also update** (a slice's list in `plan.md`, or the light flow's `task.md`): every existing test
+  (incl. contract and end-to-end), `docs/` section, `ai/` file (business-rule registry, Tier 0 rows,
+  a skill's `project.md`) and user-facing doc describing the changed behaviour, plus the line in
+  `ai/project-facts.md` for a known gap the work fixes (search names, routes, fields, messages, rule
+  wording), or "none found"; fix a stale test's assertion, never delete it to pass.
+- Backend tests abort unless `BUSINESS_CENTRAL_DISCOVERY_URL` and, when set,
+  `BUSINESS_CENTRAL_NO_DISCOVERY_URL` target allowed test environments
+  (`BUSINESS_CENTRAL_TEST_ENVIRONMENTS`, default `TestDK,TestNO`; `integration-tests/global-setup.ts`).
 
 ### Whole-branch checks
 
@@ -474,15 +561,19 @@ Every rule ID, its severity and enforcement. Only findings that predate a rule a
 retrofitted); anything new fails, and a baseline is never regenerated to clear a finding. A
 violation is a design error: never suppress it or weaken the rule to pass a task.
 
+An exception to a rule is a human's decision, recorded in the plan's decisions with the rule, the
+reason and who approved it; a worker that meets an approved exception does not stop on it again.
+
 |Rule IDs|Severity|Enforced by|
 |---|---|---|
 |`bound-*` (`boundaries.md`)|high, blocker|review; `medusa lint` for module relationships|
 |`lock-*`, `NO_LOCKING_IN_ROUTES` (`boundaries.md`)|high, blocker|review|
 |`NO_UNKNOWN_CAST`, `data-schema-vs-model`, `data-core-read-workflows`, `data-no-core-internals`, `data-service-*` (`medusa-boundary.md`)|high|review|
+|`data-core-write-workflows` (`medusa-boundary.md`)|high|review; baseline (order and fulfillment writes through the module service): `workflows/order/steps/update-order.ts`, `workflows/order-ingestion/steps/{create-ingested-order,update-order-ingestion-state}.ts`, `workflows/business-central-order/steps/record-bc-order-outcome.ts`, `migration-scripts/{initial-data-seed,add-missing-region-countries}.ts`|
 |`limit-route-body`, `limit-service-one-module` (`layers.md`)|medium|review|
 |`arch-*`, `data-*`, `type-*`, `file-*`, `logic-*`, `sdk-*` (Medusa skills)|as the skill states|review; `medusa lint` for workflow composition|
 |`type-no-any`|high|review; baseline: 16 storefront files, `workflows/order/steps/update-order.ts`|
-|`no-plan-id-comments` (task, test-case or scope ids in comments)|high|review|
+|`no-plan-id-comments` (task, slice, decision, test-case or scope ids in comments)|high|review|
 |One home per business rule|high|`decisions.md`; review|
 |`trust-no-client-company`: never authorize from client `metadata.company_id`|high, blocker|review; baseline: `workflows/hooks/order-created.ts`|
 |`ui-text-translated`: storefront UI text is a translation key|medium|`react/jsx-no-literals` (warn)|

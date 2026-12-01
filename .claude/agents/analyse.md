@@ -1,6 +1,6 @@
 ---
 name: analyse
-description: "For unclear requests: options with trade-offs for a hard problem, or a review of current vs requested behaviour for the scoper. No code."
+description: "For requests too unclear to route: options with trade-offs, or a review document of current vs requested behaviour for `full-flow`. No code."
 model: inherit
 ---
 

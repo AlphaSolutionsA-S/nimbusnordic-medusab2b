@@ -43,7 +43,8 @@ L3 may call L1, L2, L5 and Query. L4 calls L3, L5 inside `transform()`, and othe
   `file-shared-step`
 - `logic-workflow-validation`, `logic-ownership-checks`
 - `arch-module-isolation`
-- `data-core-read-workflows`, `data-schema-vs-model`, `data-no-core-internals`
+- `data-core-read-workflows`, `data-core-write-workflows`, `data-schema-vs-model`,
+  `data-no-core-internals`
 - `data-query-method`, `data-query-graph`, `data-query-index`, `data-linked-filtering`,
   `data-no-js-filter`, `data-no-computed-filter`, `data-price-format`
 - `type-container-resolve`, `type-metadata-optional`

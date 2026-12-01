@@ -1,6 +1,6 @@
 {
-  "harness_version": "2.1.2",
-  "harness_released": "2026-09-30",
+  "harness_version": "4.0.5",
+  "harness_released": "2026-11-30",
   "harness_repo": "https://bitbucket.org/alphasolutionsdk/agentic-setups",
   "check_runner": "node",
   "tools": ["claude-code", "github-copilot-vscode", "codex"],
@@ -12,26 +12,31 @@
     "typescript-style": "**/*.{ts,tsx,mts,cts}",
     "medusa-backend": "apps/backend/**"
   },
-  "limits": { "tier0_lines": 300, "agents_md_bytes": 32768 },
+  "limits": { "tier0_lines": 300, "agents_md_bytes": 65536, "project_facts_bytes": 16384 },
   "answers": {
-    "CUSTOMER_NAME": "Nimbus Nordic",
-    "CUSTOMER_SLUG": "nimbus-nordic",
-    "DEFAULT_BRANCH": "develop",
-    "REPO_URL": "https://github.com/AlphaSolutionsA-S/nimbusnordic-medusab2b",
+    "customer_name": "Nimbus Nordic",
+    "customer_slug": "nimbus-nordic",
+    "default_branch": "develop",
+    "repo_url": "https://github.com/AlphaSolutionsA-S/nimbusnordic-medusab2b",
     "tools": ["claude-code", "github-copilot-vscode", "codex"],
     "trackers": [
       {
-        "TRACKER_TYPE": "jira",
-        "TRACKER_SLUG": "dev",
-        "JIRA_CLOUD_ID": "alphasolutionsdk.atlassian.net",
-        "ISSUE_PREFIX": "NIMBUS"
+        "tracker_type": "jira",
+        "tracker_slug": "dev",
+        "jira_cloud_id": "alphasolutionsdk.atlassian.net",
+        "jira_project_key": "NIMBUS"
       }
     ],
-    "PRIMARY_TRACKER": "dev",
+    "primary_tracker": "dev",
     "require_issue_in_commit": true,
-    "NO_TRACKER_FORMAT": "chore",
-    "QUICK_FIX_CONFIRMATION": "always",
-    "VERIFICATION_READ_ACCESS": "",
+    "commit_freeform_prefix": "chore",
+    "light_flow_confirmation": "always",
+    "verification_read_access": "none yet",
+    "proof_of_done": "off",
+    "estimation": false,
+    "consumers_and_ownership": "seeded in ai/project-facts.md, 2026-12-01",
+    "tracker_write_policy": "standing authorisation",
+    "release_notes": "no",
     "stack": ["node"],
     "typescript": true,
     "CHECK_COMMAND": "pnpm ai:check",

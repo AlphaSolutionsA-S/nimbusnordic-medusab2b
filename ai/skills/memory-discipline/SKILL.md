@@ -22,7 +22,7 @@ Agent memory (user-scope, global, "remember this") is per-developer and invisibl
 - Never use memory for information another teammate would need; that belongs in the repo.
 - When the user says "remember X", ask whether it applies to this project only or to them everywhere. Project-only goes to the repo; everywhere may go to user memory.
 - If you find an existing user-memory note that encodes project-specific facts, surface it and offer to move its content into the repo (a skill, `ai/AGENTS.md`, or the case folder). An old note like that otherwise shapes behaviour on a different customer's repo.
-- In a pipeline run agents write no memory: case facts go in the case folder, and a convention worth adding to `ai/`, or a project-specific memory note found, is raised for the human to decide at the gate.
+- In a flow run agents write no memory: case facts go in the case folder, and a convention worth adding to `ai/`, or a project-specific memory note found, is raised for the human to decide at the gate.
 
 ## Procedure
 
@@ -33,7 +33,7 @@ Agent memory (user-scope, global, "remember this") is per-developer and invisibl
    - Per-clone ephemeral: repo-scoped memory, if available.
    - Truly personal preference: user-scope memory.
 3. Write it there. Files under `issues/<key>/` and `ai/` are committed in the same change that captured the knowledge; a memory write is never a substitute for a commit.
-4. Tell the user where you wrote it and why (in a pipeline run, in your summary), e.g.:
+4. Tell the user where you wrote it and why (in a flow run, in your summary), e.g.:
 
    > Saved to `issues/LP-1234/notes.md` (project-specific, belongs in the repo so the team can see it) rather than user memory.
 

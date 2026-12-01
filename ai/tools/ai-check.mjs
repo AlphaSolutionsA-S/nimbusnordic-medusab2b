@@ -6,12 +6,14 @@
 // ai/harness.json, never in this file.
 //
 //   node ai/tools/ai-check.mjs            check
-//   node ai/tools/ai-check.mjs --fix      also rewrite the generated blocks
+//   node ai/tools/ai-check.mjs --fix      also rewrite the generated blocks and MCP configs
 //   node ai/tools/ai-check.mjs --stamp    also fill empty hashes in ai/harness.lock.json
+//   --no-mcp-auth                         skip the MCP authentication note
 //   --root <dir>                          repo root (default: two levels above this file)
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const argv = process.argv.slice(2);
@@ -20,6 +22,7 @@ const rootArg = argv.indexOf('--root');
 const root = rootArg !== -1 ? path.resolve(argv[rootArg + 1]) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const fix = flag('fix');
 const stamp = flag('stamp');
+const noMcpAuth = flag('no-mcp-auth');
 
 const problems = [];
 const infos = [];
@@ -129,8 +132,8 @@ else {
 }
 
 if (config) {
-  if (typeof config.harness_version !== 'string' || !/^\d+\.\d+\.\d+$/.test(config.harness_version))
-    problems.push(`${CONFIG}: harness_version must be a version like 2.0.0`);
+  if (typeof config.harness_version !== 'string' || !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(config.harness_version))
+    problems.push(`${CONFIG}: harness_version must be a version like 2.0.0 or 4.0.0-test3`);
   if (!Array.isArray(config.tools) || config.tools.length === 0) problems.push(`${CONFIG}: tools must be a non-empty list`);
   for (const t of Array.isArray(config.tools) ? config.tools : [])
     if (!KNOWN_TOOLS.includes(t)) problems.push(`${CONFIG}: unknown tool ${t}`);
@@ -145,7 +148,7 @@ const tier0Order = Array.isArray(config?.tier0) ? config.tier0 : [];
 const contextSections = Array.isArray(config?.context_sections) ? config.context_sections : [];
 const declaredInstructions =
   config?.instructions && typeof config.instructions === 'object' && !Array.isArray(config.instructions) ? config.instructions : {};
-const limits = { tier0_lines: 300, agents_md_bytes: 32768, ...(config?.limits ?? {}) };
+const limits = { tier0_lines: 300, agents_md_bytes: 32768, project_facts_bytes: 16384, ...(config?.limits ?? {}) };
 
 // ---------------------------------------------------------------- AGENTS.md tables
 
@@ -268,7 +271,15 @@ for (const name of declared.filter((n) => instructions.includes(n))) {
   const always = glob === '**';
   const stubs = [];
   if (tools.has('claude-code')) stubs.push({ stub: `.claude/rules/${name}.md`, check: (s, fm) => expectField(s, fm, 'paths', always ? undefined : glob) });
-  if (tools.has('github-copilot-vscode')) stubs.push({ stub: `.github/instructions/${name}.instructions.md`, check: (s, fm) => expectField(s, fm, 'applyTo', glob) });
+  // Copilot reads root AGENTS.md (chat.useAgentsMdFile), whose always block carries always-on instructions.
+  const copilotStub = `.github/instructions/${name}.instructions.md`;
+  if (tools.has('github-copilot-vscode') && !always) stubs.push({ stub: copilotStub, check: (s, fm) => expectField(s, fm, 'applyTo', glob) });
+  if (tools.has('github-copilot-vscode') && always && exists(copilotStub)) {
+    if (fix) {
+      fs.rmSync(abs(copilotStub));
+      fixed.push(`${copilotStub} (removed: root AGENTS.md carries always-on instructions)`);
+    } else problems.push(`${copilotStub}: not used since harness 4.0.0, root AGENTS.md carries always-on instructions; run ai:check --fix`);
+  }
   if (tools.has('cursor') && !always)
     stubs.push({
       stub: `.cursor/rules/${name}.mdc`,
@@ -301,6 +312,13 @@ const tier0Lines = tier0Files.reduce((sum, f) => sum + read(f).trimEnd().split('
 if (tier0Lines > limits.tier0_lines)
   problems.push(`${TIER0_DIR}: ${tier0Lines} lines, over the Tier 0 budget of ${limits.tier0_lines} (limits.tier0_lines in ${CONFIG})`);
 
+// ai/project-facts.md is read on demand, not every session, but it grows with every case.
+if (exists('ai/project-facts.md')) {
+  const bytes = Buffer.byteLength(readRaw('ai/project-facts.md'), 'utf8');
+  if (bytes > limits.project_facts_bytes)
+    problems.push(`ai/project-facts.md: ${bytes} bytes, over ${limits.project_facts_bytes} (limits.project_facts_bytes in ${CONFIG}); remove fixed gaps and stale entries`);
+}
+
 // Claude Code loads Tier 0 through @imports in ai/AGENTS.md; the other tools get the tier0 block.
 if (tools.has('claude-code') && exists('ai/AGENTS.md')) {
   const file = 'ai/AGENTS.md';
@@ -309,6 +327,77 @@ if (tools.has('claude-code') && exists('ai/AGENTS.md')) {
   for (const n of [...new Set([...tier0Order, ...tier0Present])]) if (!refs.includes(n)) problems.push(`${file}: does not reference ${form(n)}`);
   for (const n of refs) if (!tier0Order.includes(n)) problems.push(`${file}: references ${form(n)}, which is not a Tier 0 file`);
 }
+
+// ---------------------------------------------------------------- references
+
+// What agents and instructions cite must exist: a missing section sends an agent nowhere.
+function walkFiles(rel) {
+  if (!exists(rel) || !fs.statSync(abs(rel)).isDirectory()) return [];
+  const out = [];
+  for (const d of fs.readdirSync(abs(rel), { withFileTypes: true })) {
+    const child = `${rel}/${d.name}`;
+    if (d.isDirectory()) out.push(...walkFiles(child));
+    else if (d.isFile()) out.push(child);
+  }
+  return out;
+}
+const refIndex = {};
+function resolveRef(target) {
+  if (target.startsWith('ai/') || target.startsWith('docs/')) return exists(target) ? target : null;
+  for (const top of ['ai', 'docs']) {
+    if (!refIndex[top]) refIndex[top] = walkFiles(top).sort(byOrdinal);
+    const hit = refIndex[top].find((f) => f.endsWith(`/${target}`));
+    if (hit) return hit;
+  }
+  return null;
+}
+const termCache = new Map();
+function termsOf(file) {
+  if (!termCache.has(file)) {
+    const terms = [];
+    for (const line of read(file).split('\n')) {
+      const h = line.match(/^#{1,6}\s+(.+)$/);
+      if (h) terms.push(h[1].trim());
+      for (const b of line.matchAll(/\*\*([^*]+)\*\*/g)) terms.push(b[1]);
+      const c = line.match(/^\|\s*([^|]+?)\s*\|/);
+      if (c) terms.push(c[1].replace(/`/g, '').trim());
+      const k = line.match(/^(?:- )?([A-Z][^:]{1,59}):/);
+      if (k) terms.push(k[1]);
+    }
+    termCache.set(file, terms.map((s) => s.toLowerCase()));
+  }
+  return termCache.get(file);
+}
+const REF_T = '`([^`\\s]+\\.md)`';
+const REF_Q = '"([^"]{3,60})"';
+const refForms = [
+  { re: new RegExp(`(any )?${REF_Q}(?: [a-z]+)? in ${REF_T}`, 'g'), any: 1, name: 2, target: 3 },
+  { re: new RegExp(`${REF_T}(?:'s|,) (any )?${REF_Q}`, 'g'), any: 2, name: 3, target: 1 },
+  { re: new RegExp(`(any )?${REF_Q}(?: [a-z]+)?, as ${REF_T} defines`, 'g'), any: 1, name: 2, target: 3 },
+];
+const refSources = [
+  ...(exists('ai/AGENTS.md') ? ['ai/AGENTS.md'] : []),
+  ...['ai/agents', 'ai/instructions', TIER0_DIR].flatMap((dir) =>
+    list(dir, (d) => isFile(d) && d.name.endsWith('.md')).map((f) => `${dir}/${f}`)),
+];
+const refProblems = [];
+for (const src of refSources) {
+  read(src).split('\n').forEach((line, i) => {
+    const at = `${src}:${i + 1}`;
+    for (const m of line.matchAll(/`((?:ai|docs)\/[^`\s*<>{}]+\.(?:md|json|mjs|ps1))`/g))
+      if (!exists(m[1])) refProblems.push(`${at}: cites ${m[1]}, which does not exist`);
+    for (const form of refForms) {
+      for (const m of line.matchAll(form.re)) {
+        if (m[form.any]) continue;
+        const file = resolveRef(m[form.target]);
+        if (!file) refProblems.push(`${at}: cites ${m[form.target]}, which does not exist`);
+        else if (!termsOf(file).some((s) => s.includes(m[form.name].toLowerCase())))
+          refProblems.push(`${at}: "${m[form.name]}" not found in ${file}`);
+      }
+    }
+  });
+}
+problems.push(...new Set(refProblems));
 
 // ---------------------------------------------------------------- entry files
 
@@ -413,17 +502,317 @@ function syncBlocks(copy, names) {
   } else for (const s of stale) problems.push(`${copy}: ${s}; run ai:check --fix`);
 }
 
+// Before 4.0.0, .github/copilot-instructions.md carried the context and tier0 blocks. Copilot now
+// reads root AGENTS.md, so the copies there would load twice: they are removed.
+function removeBlocks(copy) {
+  const raw = readRaw(copy);
+  let text = raw.replace(/\r\n/g, '\n');
+  const removed = [];
+  for (const name of Object.keys(BLOCKS)) {
+    const begin = text.indexOf(`<!-- ${name}:begin`);
+    const end = text.indexOf(endMarker(name));
+    if (begin === -1 && end === -1) continue;
+    if (begin === -1 || end < begin) {
+      problems.push(`${copy}: malformed ${name} block markers; fix them by hand`);
+      continue;
+    }
+    text = `${text.slice(0, begin).trimEnd()}\n\n${text.slice(end + endMarker(name).length).trimStart()}`.trimEnd() + '\n';
+    removed.push(name);
+  }
+  if (!removed.length) return;
+  if (fix) {
+    fs.writeFileSync(abs(copy), raw.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text);
+    fixed.push(`${copy} (removed ${removed.join(', ')} blocks)`);
+  } else problems.push(`${copy}: ${removed.join(', ')} block${removed.length > 1 ? 's' : ''} not used since harness 4.0.0 (root AGENTS.md carries them); run ai:check --fix`);
+}
+
 if (config) {
   const copies = [['AGENTS.md', ['context', 'always', 'tier0']]];
-  if (tools.has('github-copilot-vscode')) copies.push(['.github/copilot-instructions.md', ['context', 'tier0']]);
   for (const [copy, names] of copies) {
     if (!exists(copy)) problems.push(`${copy}: missing (it carries the generated blocks)`);
     else syncBlocks(copy, names);
   }
+  if (tools.has('github-copilot-vscode') && exists('.github/copilot-instructions.md')) removeBlocks('.github/copilot-instructions.md');
   // Codex stops reading AGENTS.md past project_doc_max_bytes (default 32 KiB), without a warning.
   if (tools.has('codex') && exists('AGENTS.md')) {
     const bytes = Buffer.byteLength(readRaw('AGENTS.md'), 'utf8');
     if (bytes > limits.agents_md_bytes) problems.push(`AGENTS.md: ${bytes} bytes, over ${limits.agents_md_bytes}; Codex stops reading there`);
+  }
+}
+
+// ---------------------------------------------------------------- MCP servers
+
+const MCP = 'ai/mcp.json';
+const MCP_FILES = [
+  ['claude-code', '.mcp.json'],
+  ['github-copilot-vscode', '.vscode/mcp.json'],
+  ['cursor', '.cursor/mcp.json'],
+  ['codex', '.codex/config.toml'],
+].filter(([t]) => tools.has(t));
+const MCP_FIELDS = ['transport', 'url', 'command', 'args', 'purpose', 'requires', 'source', 'auth', 'names'];
+const MCP_AUTH_FIELDS = ['header', 'format', 'env', 'description'];
+const MCP_COMMENT = `Generated from ${MCP} by ai:check --fix; edit ${MCP} instead.`;
+const MCP_BEGIN = `# mcp:begin (generated from ${MCP} by ai:check --fix; do not edit)`;
+const MCP_END = '# mcp:end';
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const nonEmpty = (v) => typeof v === 'string' && v !== '';
+
+// Validates one server; returns it normalised, or null after reporting its problems.
+function mcpServer(name, s) {
+  const before = problems.length;
+  const p = (m) => problems.push(`${MCP}: server ${name}: ${m}`);
+  if (!/^[A-Za-z0-9_.-]+$/.test(name)) p('name may use only letters, digits, ".", "_" and "-"');
+  if (!isObject(s)) {
+    p('must be an object');
+    return null;
+  }
+  for (const k of Object.keys(s)) {
+    if (k === 'headers' || k === 'env') p(`${k} would hold a value; name the credential's environment variable in auth.env instead`);
+    else if (!MCP_FIELDS.includes(k)) p(`unknown field ${k}`);
+  }
+  if (s.transport === 'http') {
+    if (!nonEmpty(s.url)) p('needs a url');
+  } else if (s.transport === 'stdio') {
+    if (!nonEmpty(s.command)) p('needs a command');
+    if (s.args !== undefined && (!Array.isArray(s.args) || s.args.some((a) => typeof a !== 'string'))) p('args must be a list of strings');
+  } else p('transport must be http or stdio');
+  let auth = null;
+  if (s.auth !== undefined) {
+    if (!isObject(s.auth)) p('auth must be an object');
+    else {
+      for (const k of Object.keys(s.auth)) if (!MCP_AUTH_FIELDS.includes(k)) p(`unknown field auth.${k}`);
+      if (!nonEmpty(s.auth.env) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(s.auth.env)) p('auth.env must be the name of an environment variable');
+      if (s.transport === 'stdio' && (s.auth.header !== undefined || s.auth.format !== undefined)) p('auth.header and auth.format are for http servers');
+      if (s.auth.header !== undefined && !nonEmpty(s.auth.header)) p('auth.header must be a header name');
+      const format = s.auth.format ?? 'Bearer <token>';
+      if (typeof format !== 'string' || format.split('<token>').length !== 2) p('auth.format must contain <token> once');
+      auth = { header: s.auth.header ?? 'Authorization', format, env: s.auth.env, description: nonEmpty(s.auth.description) ? s.auth.description : null };
+      const bearer = auth.header.toLowerCase() === 'authorization' && auth.format === 'Bearer <token>';
+      if (tools.has('codex') && s.transport === 'http' && !bearer && auth.format !== '<token>')
+        p('Codex sends a token only as "Bearer <token>" in Authorization or as a whole header value (auth.format "<token>")');
+    }
+  }
+  const names = {};
+  if (s.names !== undefined) {
+    if (!isObject(s.names)) p('names must be an object of tool to server id');
+    else
+      for (const [t, id] of Object.entries(s.names)) {
+        if (!KNOWN_TOOLS.includes(t)) p(`names: unknown tool ${t}`);
+        else if (!nonEmpty(id)) p(`names.${t} must be a server id`);
+        else names[t] = id;
+      }
+  }
+  if (problems.length !== before) return null;
+  return { name, transport: s.transport, url: s.url, command: s.command, args: s.args, auth, names };
+}
+
+const mcpId = (s, tool) => s.names[tool] ?? s.name;
+
+// One server as a JSON-config tool expects it; the credential is always a reference to auth.env.
+function mcpEntry(s, tool) {
+  const ref = tool === 'claude-code' ? `\${${s.auth?.env}}` : tool === 'cursor' ? `\${env:${s.auth?.env}}` : `\${input:${s.auth?.env}}`;
+  if (s.transport === 'http') {
+    // Cursor infers a remote server from url and takes no type.
+    const e = tool === 'cursor' ? {} : { type: 'http' };
+    e.url = s.url;
+    if (s.auth) e.headers = { [s.auth.header]: s.auth.format.split('<token>').join(ref) };
+    return e;
+  }
+  const e = { type: 'stdio', command: s.command };
+  if (s.args) e.args = s.args;
+  if (s.auth) e.env = { [s.auth.env]: ref };
+  return e;
+}
+
+// VS Code: one password prompt per credential, referenced as ${input:<env>}.
+function mcpInputs(servers) {
+  const inputs = [];
+  for (const s of servers)
+    if (s.auth && !inputs.some((i) => i.id === s.auth.env))
+      inputs.push({ type: 'promptString', id: s.auth.env, description: s.auth.description ?? `${s.auth.env} for the ${s.name} MCP server`, password: true });
+  return inputs;
+}
+
+// A TOML bare key, or a quoted one for ids such as "publisher/name".
+function codexKey(s) {
+  const id = mcpId(s, 'codex');
+  return /^[A-Za-z0-9_-]+$/.test(id) ? id : JSON.stringify(id);
+}
+
+function codexTable(s) {
+  const lines = [`[mcp_servers.${codexKey(s)}]`];
+  if (s.transport === 'http') {
+    lines.push(`url = ${JSON.stringify(s.url)}`);
+    if (s.auth && s.auth.format === 'Bearer <token>') lines.push(`bearer_token_env_var = ${JSON.stringify(s.auth.env)}`);
+    else if (s.auth) lines.push(`env_http_headers = { ${JSON.stringify(s.auth.header)} = ${JSON.stringify(s.auth.env)} }`);
+  } else {
+    lines.push(`command = ${JSON.stringify(s.command)}`);
+    if (s.args) lines.push(`args = [${s.args.map((a) => JSON.stringify(a)).join(', ')}]`);
+    if (s.auth) lines.push(`env_vars = [${JSON.stringify(s.auth.env)}]`);
+  }
+  return lines.join('\n');
+}
+
+function writeMcp(file, issues, next, raw) {
+  if (!issues.length) return;
+  if (fix) {
+    fs.mkdirSync(path.dirname(abs(file)), { recursive: true });
+    fs.writeFileSync(abs(file), raw !== null && raw.includes('\r\n') ? next.replace(/\n/g, '\r\n') : next);
+    fixed.push(`${file} (MCP servers from ${MCP})`);
+  } else for (const i of issues) problems.push(`${file}: ${i}; run ai:check --fix`);
+}
+
+// Compares [id, text] pairs and names each server that is missing, extra or different.
+function mcpDiff(expected, actual) {
+  const issues = [];
+  for (const [id, want] of expected) {
+    const got = actual.find(([a]) => a === id);
+    if (!got) issues.push(`server ${id} missing`);
+    else if (got[1] !== want) issues.push(`server ${id} differs from ${MCP}`);
+  }
+  for (const [id] of actual) if (!expected.some(([e]) => e === id)) issues.push(`server ${id} is not in ${MCP}`);
+  return issues;
+}
+
+// .mcp.json, .vscode/mcp.json, .cursor/mcp.json: owned whole by the check.
+function syncMcpJson(file, tool, servers) {
+  const key = tool === 'github-copilot-vscode' ? 'servers' : 'mcpServers';
+  const entries = servers.map((s) => [mcpId(s, tool), mcpEntry(s, tool)]);
+  const doc = { $comment: MCP_COMMENT, [key]: Object.fromEntries(entries) };
+  if (tool === 'github-copilot-vscode') doc.inputs = mcpInputs(servers);
+  const next = `${toJson(doc)}\n`;
+  if (!exists(file)) {
+    if (servers.length) writeMcp(file, ['missing'], next, null);
+    return;
+  }
+  const raw = readRaw(file);
+  if (raw.replace(/\r\n/g, '\n') === next) return;
+  let actual = null;
+  try {
+    actual = JSON.parse(raw);
+  } catch {}
+  let issues;
+  if (!isObject(actual)) issues = ['not valid JSON'];
+  else {
+    const have = isObject(actual[key]) ? Object.entries(actual[key]).map(([id, e]) => [id, toJson(e)]) : [];
+    issues = mcpDiff(entries.map(([id, e]) => [id, toJson(e)]), have);
+    if (tool === 'github-copilot-vscode' && toJson(actual.inputs ?? []) !== toJson(doc.inputs)) issues.push(`inputs differ from ${MCP}`);
+    if (!issues.length) issues.push('not in the generated form');
+  }
+  writeMcp(file, issues, next, raw);
+}
+
+// .codex/config.toml may hold other settings, so only the marked region is generated.
+function syncCodexToml(file, servers) {
+  const tables = servers.map((s) => [codexKey(s), codexTable(s)]);
+  const region = [MCP_BEGIN, '', ...tables.flatMap(([, t]) => [t, '']), MCP_END].join('\n');
+  if (!exists(file)) {
+    if (servers.length) writeMcp(file, ['missing'], `${region}\n`, null);
+    return;
+  }
+  const raw = readRaw(file);
+  const text = raw.replace(/\r\n/g, '\n');
+  const begin = text.indexOf('# mcp:begin');
+  const end = text.indexOf(MCP_END);
+  if (begin === -1 && end === -1) {
+    writeMcp(file, ['mcp region missing'], text.trim() ? `${text.trimEnd()}\n\n${region}\n` : `${region}\n`, raw);
+    return;
+  }
+  if (begin === -1 || end < begin) {
+    problems.push(`${file}: malformed mcp region markers; fix them by hand`);
+    return;
+  }
+  const after = text.slice(end + MCP_END.length);
+  for (const line of `${text.slice(0, begin)}\n${after}`.split('\n'))
+    if (/^\s*\[\[?\s*"?mcp_servers[".\]]/.test(line)) {
+      problems.push(`${file}: an mcp_servers table outside the mcp region; move the server into ${MCP}`);
+      break;
+    }
+  // A top-level key after the region would land in its last table.
+  const firstAfter = after.split('\n').find((l) => l.trim() !== '' && !l.trim().startsWith('#'));
+  if (firstAfter !== undefined && !firstAfter.trim().startsWith('['))
+    problems.push(`${file}: top-level settings after the mcp region; move them above it`);
+  const next = text.slice(0, begin) + region + after;
+  if (next === text) return;
+  const have = [];
+  let current = null;
+  for (const line of text.slice(begin, end).split('\n').slice(1)) {
+    const h = line.match(/^\[mcp_servers\.(.+)\]\s*$/);
+    if (h) {
+      current = [h[1], [line]];
+      have.push(current);
+    } else if (current) current[1].push(line);
+  }
+  const issues = mcpDiff(tables, have.map(([id, lines]) => [id, lines.join('\n').trimEnd()]));
+  if (!issues.length) issues.push('mcp region not in the generated form');
+  writeMcp(file, issues, next, raw);
+}
+
+// The note on whether each server is authenticated in Claude Code, the assistant running the check.
+function mcpAuthNotes(servers) {
+  if (noMcpAuth || process.env.CI || !servers.length) return;
+  if (process.env.CLAUDECODE !== '1') {
+    infos.push('MCP auth not checked: no supported assistant detected (Claude Code only)');
+    return;
+  }
+  if (!tools.has('claude-code')) {
+    infos.push(`MCP auth not checked: claude-code is not in ${CONFIG} tools`);
+    return;
+  }
+  // The VS Code extension's CLI is often not on PATH; it exports its path instead.
+  const execPath = process.env.CLAUDE_CODE_EXECPATH;
+  const exe = execPath && fs.existsSync(execPath) ? execPath : 'claude';
+  const res = spawnSync(exe, ['mcp', 'list'], { cwd: root, encoding: 'utf8', timeout: 30000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const listed = new Map();
+  for (const line of (res.stdout ?? '').split(/\r?\n/)) {
+    const colon = line.indexOf(': ');
+    const dash = line.lastIndexOf(' - ');
+    if (colon > 0 && dash > colon) listed.set(line.slice(0, colon), line.slice(dash + 3));
+  }
+  if (res.error || (res.status !== 0 && !listed.size)) {
+    infos.push('MCP auth not checked: `claude mcp list` failed or timed out');
+    return;
+  }
+  for (const s of servers) {
+    const id = mcpId(s, 'claude-code');
+    const status = listed.get(id) ?? '';
+    if (status.includes('Connected')) continue;
+    if (status.includes('Needs authentication')) infos.push(`MCP server ${id}: needs authentication; authenticate with /mcp`);
+    else if (status.includes('Pending approval')) infos.push(`MCP server ${id}: pending approval; approve it in Claude Code (/mcp)`);
+    else infos.push(`MCP server ${id}: not connected: check /mcp${s.auth ? ` (${s.auth.env} is ${process.env[s.auth.env] ? 'set' : 'not set'})` : ''}`);
+  }
+}
+
+let mcpServers = [];
+if (config) {
+  if (!exists(MCP)) {
+    // Before 2.2.0 the file didn't exist, so its absence is only news; from 2.2.0 it means a half-done upgrade.
+    const [major, minor] = String(config.harness_version).split('.').map(Number);
+    if (major > 2 || (major === 2 && minor >= 2))
+      problems.push(`${MCP}: missing; from harness 2.2.0 MCP servers are configured there (the 2.2.0 upgrade creates it from the existing MCP files)`);
+    else infos.push(`${MCP}: missing, so MCP server configs are not checked; the harness 2.2.0 upgrade creates it`);
+  }
+  else {
+    let src;
+    let parsed = true;
+    try {
+      src = JSON.parse(read(MCP));
+    } catch {
+      parsed = false;
+      problems.push(`${MCP}: not valid JSON`);
+    }
+    if (parsed && (!isObject(src) || !isObject(src.servers))) problems.push(`${MCP}: needs a servers object`);
+    else if (parsed) {
+      const servers = Object.entries(src.servers).map(([name, s]) => mcpServer(name, s));
+      if (servers.every(Boolean)) {
+        mcpServers = servers;
+        for (const [tool, file] of MCP_FILES) {
+          if (tool === 'codex') syncCodexToml(file, servers);
+          else syncMcpJson(file, tool, servers);
+        }
+        mcpAuthNotes(servers);
+      }
+    }
   }
 }
 
@@ -455,8 +844,8 @@ if (exists(LOCK)) {
   if (lock && !files) problems.push(`${LOCK}: needs a files object`);
   let stamped = 0;
   for (const [rel, entry] of Object.entries(files ?? {})) {
-    if (!['harness', 'catalog', 'generated', 'project'].includes(entry?.owner)) {
-      problems.push(`${LOCK}: ${rel} has owner "${entry?.owner ?? ''}"; expected harness, catalog, generated or project`);
+    if (!['harness', 'catalog', 'vendor', 'generated', 'project'].includes(entry?.owner)) {
+      problems.push(`${LOCK}: ${rel} has owner "${entry?.owner ?? ''}"; expected harness, catalog, vendor, generated or project`);
       continue;
     }
     if (!exists(rel)) {
@@ -467,9 +856,11 @@ if (exists(LOCK)) {
       if (stamp) {
         entry.hash = hashOf(rel);
         stamped++;
-      } else if (entry.owner === 'harness' || entry.owner === 'catalog') infos.push(`${rel}: no hash in ${LOCK}; run ai:check --stamp after installing`);
-    } else if ((entry.owner === 'harness' || entry.owner === 'catalog') && entry.hash !== hashOf(rel))
-      infos.push(`${rel}: changed locally since install (${entry.owner}-owned; an upgrade will merge, not overwrite)`);
+      } else if (['harness', 'catalog', 'vendor'].includes(entry.owner)) infos.push(`${rel}: no hash in ${LOCK}; run ai:check --stamp after installing`);
+    } else if (['harness', 'catalog', 'vendor'].includes(entry.owner) && entry.hash !== hashOf(rel))
+      infos.push(entry.owner === 'vendor'
+        ? `${rel}: changed locally since install (vendor-owned; an upgrade replaces it, so move the change to the paired catalog skill's project.md)`
+        : `${rel}: changed locally since install (${entry.owner}-owned; an upgrade will merge, not overwrite)`);
   }
   if (stamped) {
     fs.writeFileSync(abs(LOCK), `${toJson(lock)}\n`);
@@ -489,5 +880,5 @@ if (unique.length) {
   process.exit(1);
 }
 console.log(
-  `ai:check passed (harness ${config.harness_version}): ${skills.length} skills, ${agents.length} agents, ${instructions.length} instructions, ${tier0Files.length} Tier 0 files (${tier0Lines} lines); stubs, tables and generated blocks in sync.`,
+  `ai:check passed (harness ${config.harness_version}): ${skills.length} skills, ${agents.length} agents, ${instructions.length} instructions, ${tier0Files.length} Tier 0 files (${tier0Lines} lines), ${mcpServers.length} MCP servers; stubs, tables, generated blocks and MCP configs in sync.`,
 );

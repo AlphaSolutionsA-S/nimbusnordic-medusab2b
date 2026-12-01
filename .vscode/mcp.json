@@ -1,12 +1,24 @@
 {
+  "$comment": "Generated from ai/mcp.json by ai:check --fix; edit ai/mcp.json instead.",
+  "servers": {
+    "com.atlassian/atlassian-mcp-server": {
+      "type": "http",
+      "url": "https://mcp.atlassian.com/v2/mcp"
+    },
+    "medusa": {
+      "type": "http",
+      "url": "https://docs.medusajs.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${input:MEDUSA_MCP_TOKEN}"
+      }
+    }
+  },
   "inputs": [
     {
       "type": "promptString",
-      "id": "medusa-mcp-token",
+      "id": "MEDUSA_MCP_TOKEN",
       "description": "Medusa docs MCP token (Medusa Cloud)",
       "password": true
     }
-  ],
-  "servers": {
-  }
+  ]
 }

@@ -9,7 +9,7 @@ There are two, depending on what the user is missing:
 | The user needs … | Output |
 |---|---|
 | a way to approach a hard problem: several possible designs, an unfamiliar area, an external system | **Options**: two or three approaches with trade-offs and a recommendation (step 4a) |
-| a shared picture of what should change: what the system does today, what is requested, or how a feature from another repo works | **Review document**: Current vs Requested scenarios, assumptions and open questions, for the scoper (step 4b) |
+| a shared picture of what should change: what the system does today, what is requested, or how a feature from another repo works | **Review document**: Current vs Requested scenarios, assumptions and open questions, for `full-flow` (step 4b) |
 
 Infer it from the request; ask only if it is genuinely unclear. For a review document, also settle the mode:
 
@@ -21,7 +21,7 @@ Infer it from the request; ask only if it is genuinely unclear. For a review doc
 
 ## 2. Understand the problem
 
-Interview the user, one focused question at a time, until you know the goal, why it is needed, what they have already considered, which apps and external systems are involved, and the constraints (performance, timeline, compatibility). For a review document, also the actor, the trigger and the expected outcome. Stop asking once the request is concrete; the full requirements interview is the scoper's job.
+Interview the user, one focused question at a time, until you know the goal, why it is needed, what they have already considered, which apps and external systems are involved, and the constraints (performance, timeline, compatibility). For a review document, also the actor, the trigger and the expected outcome. Stop asking once the request is concrete; the full requirements interview is the flow's job.
 
 ## 3. Explore
 
@@ -42,7 +42,7 @@ Present conversationally:
 2. Options: two or three viable approaches, each with how it works, which apps and files it affects, pros and cons, and a complexity estimate.
 3. Recommendation and why.
 4. Risks and unknowns.
-5. Next step: usually "continue with triage or the scoper", sometimes "spike on X first".
+5. Next step: usually "continue with triage or `full-flow`", sometimes "spike on X first".
 
 Answer follow-ups and challenges until the user has what they need.
 
@@ -88,16 +88,16 @@ It is done when a reviewer can say yes to: the request is understood, the curren
 Once the user approves the document, your job ends. Scoping happens in a new, clean session. Print this for the user to paste there:
 
 ```
-@scoper Use the review document below as the starting context for scoping. Treat its scenarios, assumptions and open questions as confirmed findings rather than re-discovering them.
+@full-flow Use the review document below as the starting context for scoping. Treat its scenarios, assumptions and open questions as confirmed findings rather than re-discovering them.
 
 <the approved review document>
 ```
 
-Don't invoke the scoper yourself, and don't carry this session's exploration forward.
+Don't invoke `full-flow` yourself, and don't carry this session's exploration forward.
 
 ## Constraints
 
 - Don't write code or create files; the review document lives in the conversation.
 - Recommend, but let the user decide.
-- If the conversation turns to implementation, point to the `scoper` and `implementation-planner`.
+- If the conversation turns to implementation, point to triage, which routes it to a flow.
 - Say when you are unsure, and how to find out.

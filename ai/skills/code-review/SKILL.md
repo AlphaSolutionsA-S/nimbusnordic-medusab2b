@@ -6,7 +6,7 @@ argument-hint: "PR URL, branch name, or path to a diff"
 
 # Code Review Checklist — Nimbus Nordic
 
-Inside the pipeline, the code-reviewer and integration-reviewer agents do the per-task and whole-branch review; this checklist is for reviewing pull requests (including the branch the pipeline produced), pasted patches, your own staged changes before pushing, and for teams not using the pipeline.
+Inside a flow, the slice-reviewer and integration-reviewer agents do the per-slice and whole-branch review; this checklist is for reviewing pull requests (including the branch a flow produced), pasted patches, your own staged changes before pushing, and for teams not using the flows.
 
 Apply it on every review. Block the merge on any Must item; flag Should items as comments.
 

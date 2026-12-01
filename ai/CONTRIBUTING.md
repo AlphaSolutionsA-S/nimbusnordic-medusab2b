@@ -2,9 +2,11 @@
 
 Content lives once, in `ai/`. Each tool reads it through a thin pointer stub: a small committed
 file with that tool's frontmatter and a one-line reference into `ai/`. There is no build step. The
-only generated content is the `context`, `always` and `tier0` blocks in root `AGENTS.md` and the
+only generated content is the `context`, `always` and `tier0` blocks in root `AGENTS.md`, the
 `context` and `tier0` blocks in `.github/copilot-instructions.md` (Copilot gets always-on
-instructions through `applyTo: "**"`), which `pnpm ai:check --fix` rewrites.
+instructions through `applyTo: "**"`), and each tool's MCP config (`.mcp.json`, `.vscode/mcp.json`,
+`.cursor/mcp.json`, the marked region of `.codex/config.toml`), which `pnpm ai:check --fix`
+rewrites from `ai/mcp.json`.
 
 ## Rules
 
@@ -32,10 +34,11 @@ A rule that a linter, analyzer or test can enforce goes there, and the skill onl
 
 | Owner | Files | Upgrade behaviour |
 |---|---|---|
-| `harness` | agent bodies, `ai/tools/ai-check.*`, this file | replaced if unchanged here; merged with you if you changed them |
+| `harness` | agent bodies, `ai/tools/ai-check.*`, `ai/tools/dotnet-check.ps1`, this file | replaced if unchanged here; merged with you if you changed them |
 | `catalog` | skills and instructions installed from the catalog, and skills you contributed to it (not their `project.md`) | re-rendered with your answers; merged if you changed them |
-| `generated` | stubs, entry-file headers, generated blocks | regenerated |
-| `project` | `AGENTS.md` context, Tier 0, layer skills written from the template, path instructions, every `ai/skills/<id>/project.md` | never overwritten; the upgrade proposes edits |
+| `vendor` | skills a vendor publishes, copied unmodified at a pinned commit | replaced with the vendor's current version; never edit them: put a correction or project rule in the paired catalog skill's `project.md` |
+| `generated` | stubs, entry-file headers, generated blocks, the tools' MCP configs | regenerated |
+| `project` | `AGENTS.md` context, Tier 0, layer skills written from the template, path instructions, every `ai/skills/<id>/project.md`, `ai/mcp.json`, `ai/project-facts.md`, the .NET warning baseline | never overwritten; the upgrade proposes edits |
 
 Files not in the lock, including your own skills, agents and instructions, are never touched. Prefer adding over editing harness files: a
 project-specific review rule belongs in `ai/architecture/rules.md`, a command in `ai/AGENTS.md`, not
@@ -56,8 +59,8 @@ in an agent body.
    (verified against the installed version, ending with a "Project specifics" section that points to
    `project.md`) and this project's paths, examples and exceptions in `project.md`. If the vendor
    offers an MCP server (documentation, API signatures, the service itself), tell the person you're
-   writing the skill with: it can be added to the project's MCP config (`.mcp.json`,
-   `.vscode/mcp.json`) and named in the skill as where its signatures are checked.
+   writing the skill with: it can be added to `ai/mcp.json` (never with a credential: `auth.env`
+   names the environment variable) and named in the skill as where its signatures are checked.
 2. Add a stub per enabled tool with the same `name` and `description` and a body pointing at the
    source: `.claude/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md`,
    `.agents/skills/<name>/SKILL.md`.

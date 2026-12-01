@@ -7,7 +7,7 @@ argument-hint: "NIMBUS issue key (e.g. NIMBUS-42) or short description"
 # Jira for Nimbus Nordic
 
 Follow the `tracker-workflow` skill for the procedure (starting work, commits, descriptions, case
-folders, closing, the pipeline change history). This skill says how each of its steps is done in Jira.
+folders, closing, the case history). This skill says how each of its steps is done in Jira.
 
 | Setting | Value |
 |---|---|

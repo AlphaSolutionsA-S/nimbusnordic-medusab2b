@@ -21,7 +21,7 @@ The prefix is either an issue key from any configured tracker (e.g. `NIMBUS-42`)
 - Never bypass the convention with `--no-verify`.
 - Don't guess an issue key. If it is not obvious from the conversation, find it as `tracker-workflow` § B says (context, the tracker's search, or ask).
 - Interactive commits: confirm the issue key with the user before committing, even when context suggests one, and don't commit without a tracker reference when one exists.
-- During a pipeline run, the task-dispatcher, committer and quick-fix use the task's issue key from the manifest, else the case key, both agreed at the plan gate, without asking.
+- During a flow run, the dispatcher and light-flow use the slice's issue key from the manifest, else the case key, both agreed at the plan gate, without asking.
 
 ## Staging
 
