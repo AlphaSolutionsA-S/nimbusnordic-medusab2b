@@ -6,7 +6,7 @@
   variable; they are generated from ai/mcp.json and never hold the value. Restart VS Code (all
   windows) afterwards so the assistants see it.
 .EXAMPLE
-  .\scripts\set-medusa-mcp-token.ps1
+  .\set-medusa-mcp-token.ps1
   Prompts for the token without echoing it.
 #>
 param(
