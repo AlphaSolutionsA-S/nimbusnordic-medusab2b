@@ -45,5 +45,6 @@
     "COMMIT_PREFIX_PATTERN": "NIMBUS-<number>",
     "skills_requested": ["code-review"],
     "skills_declined": ["definition-of-done", "medusa-internal-agents", "prove-it-works"]
-  }
+  },
+  "autofix": { "worker": { "services": ["postgres:18"] } }
 }
