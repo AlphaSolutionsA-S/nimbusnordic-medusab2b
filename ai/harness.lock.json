@@ -102,6 +102,11 @@
       "source": "adapters",
       "hash": "941fcd67ce3774cf5d4249a73a4afaea8086f44bbcb34d29e297f81683b2bacd"
     },
+    ".agents/skills/unattended-run/SKILL.md": {
+      "owner": "generated",
+      "source": "adapters",
+      "hash": "1f1653227420613c5ba52d28c9bb128c30c28f5fe838e11e729f2e058486330b"
+    },
     ".agents/skills/vendor-data-spike/SKILL.md": {
       "owner": "generated",
       "source": "adapters",
@@ -266,6 +271,11 @@
       "owner": "generated",
       "source": "adapters",
       "hash": "941fcd67ce3774cf5d4249a73a4afaea8086f44bbcb34d29e297f81683b2bacd"
+    },
+    ".claude/skills/unattended-run/SKILL.md": {
+      "owner": "generated",
+      "source": "adapters",
+      "hash": "1f1653227420613c5ba52d28c9bb128c30c28f5fe838e11e729f2e058486330b"
     },
     ".claude/skills/vendor-data-spike/SKILL.md": {
       "owner": "generated",
@@ -471,6 +481,11 @@
       "owner": "generated",
       "source": "adapters",
       "hash": "941fcd67ce3774cf5d4249a73a4afaea8086f44bbcb34d29e297f81683b2bacd"
+    },
+    ".github/skills/unattended-run/SKILL.md": {
+      "owner": "generated",
+      "source": "adapters",
+      "hash": "1f1653227420613c5ba52d28c9bb128c30c28f5fe838e11e729f2e058486330b"
     },
     ".github/skills/vendor-data-spike/SKILL.md": {
       "owner": "generated",
@@ -818,6 +833,12 @@
       "source": "skills/tracker-workflow",
       "version": "2.0.0",
       "hash": "78c2192119af921e2b5f530aacb4e7d1b095366d09e7ff555f2f3d0f74c23951"
+    },
+    "ai/skills/unattended-run/SKILL.md": {
+      "owner": "catalog",
+      "source": "skills/unattended-run",
+      "version": "1.0.0",
+      "hash": "b16179ed8097aea6711f7bba1ab088380fb3b52130007bae52ea77029638e5b3"
     },
     "ai/skills/vendor-data-spike/SKILL.md": {
       "owner": "catalog",

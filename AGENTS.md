@@ -109,7 +109,7 @@ authorization, spending limits and approvals, and checkout payments.
 A simple fix (for the start-simple-fixes setting): one app, a handful of files, no new dependency,
 cause certain, no full-flow signal.
 
-Light-flow confirmation: always
+Light-flow confirmation: start simple fixes
 
 Questions, in every flow: drop what the code, docs or earlier answers settle, merge duplicates, give
 each a recommended answer. Five or fewer in one message; more grouped by concern, one concern at a
@@ -237,6 +237,7 @@ technology skill). A skill's `project.md` is read with it and wins on conflict.
 |`design-interview`|Interviewing about a plan or design|
 |`code-review`|Reviewing a PR or diff outside the flows|
 |`vendor-data-spike`|Reading real vendor test data when the docs don't cover what a design needs|
+|`unattended-run`|A headless runner's session on a case (autofix or analyse): no questions, a result file on every exit|
 |`medusa-backend`|Any backend work in `apps/backend`|
 |`medusa-module-and-data`|Models, services, links, migrations (L0–L1)|
 |`medusa-infra-adapter`|Vendor API clients, e.g. Business Central (L2)|

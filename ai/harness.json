@@ -30,7 +30,7 @@
     "primary_tracker": "dev",
     "require_issue_in_commit": true,
     "commit_freeform_prefix": "chore",
-    "light_flow_confirmation": "always",
+    "light_flow_confirmation": "start simple fixes",
     "verification_read_access": "none yet",
     "proof_of_done": "off",
     "estimation": false,
@@ -43,7 +43,7 @@
     "TRACKER_NAME": "Jira (NIMBUS)",
     "TRACKER_SKILL": "jira-workflow-dev",
     "COMMIT_PREFIX_PATTERN": "NIMBUS-<number>",
-    "skills_requested": ["code-review"],
+    "skills_requested": ["code-review", "unattended-run"],
     "skills_declined": ["definition-of-done", "medusa-internal-agents", "prove-it-works"]
   },
   "autofix": { "worker": { "services": ["postgres:18"] } }
