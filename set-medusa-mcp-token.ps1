@@ -3,22 +3,19 @@
   Sets MEDUSA_MCP_TOKEN, the Medusa docs MCP token, as a Windows user environment variable.
 .DESCRIPTION
   The MCP configs (.mcp.json, .vscode/mcp.json, .codex/config.toml) read the token from this
-  variable; they are generated from ai/mcp.json and never hold the value. Restart VS Code (all
-  windows) afterwards so the assistants see it.
+  variable; they are generated from ai/mcp.json and never hold the value. The team's token is
+  committed here on purpose (approved by the project owner). Restart VS Code (all windows)
+  afterwards so the assistants see it.
 .EXAMPLE
   .\set-medusa-mcp-token.ps1
-  Prompts for the token without echoing it.
+  Sets the team's token below.
+.EXAMPLE
+  .\set-medusa-mcp-token.ps1 -Token <your token>
+  Sets another token instead.
 #>
 param(
-  [string]$Token
+  [string]$Token = 'tkn_endusr_01KWV4KMDWG46B0A3ZPGCCKDD3_9af5a8ea03eea0c2b4969c63f328dd0321ff67d3d04499d252063c6ed7a30676'
 )
-
-if (-not $Token) {
-  $secure = Read-Host -Prompt 'Medusa MCP token (from Medusa Cloud)' -AsSecureString
-  $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-  try { $Token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
-  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
-}
 
 $Token = $Token.Trim()
 if ($Token -match '^Bearer\s+') { $Token = $Token -replace '^Bearer\s+', '' }
