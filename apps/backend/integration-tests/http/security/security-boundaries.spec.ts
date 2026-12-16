@@ -1100,12 +1100,19 @@ medusaIntegrationTestRunner({
             { [Modules.STOCK_LOCATION]: { stock_location_id: location.id }, [Modules.FULFILLMENT]: { fulfillment_set_id: set.id } },
           ]);
           const profile = await fulfillment.createShippingProfiles({ name: 'Guard profile', type: 'default' });
-          const { result: [option] } = await createShippingOptionsWorkflow(container).run({
+          // Medusa 2.24 refuses a return whose shipping option lacks the is_return rule.
+          const { result: [option, returnOption] } = await createShippingOptionsWorkflow(container).run({
             input: [{
               name: 'Guard delivery', service_zone_id: set.service_zones[0].id, shipping_profile_id: profile.id,
               provider_id: 'manual_manual', price_type: 'flat',
               type: { label: 'Standard', description: 'Standard', code: 'standard' },
               prices: [{ currency_code: 'dkk', amount: 10 }],
+            }, {
+              name: 'Guard return', service_zone_id: set.service_zones[0].id, shipping_profile_id: profile.id,
+              provider_id: 'manual_manual', price_type: 'flat',
+              type: { label: 'Return', description: 'Return', code: 'return' },
+              prices: [{ currency_code: 'dkk', amount: 0 }],
+              rules: [{ attribute: 'is_return', operator: 'eq', value: 'true' }],
             }],
           });
           const { result: [product] } = await createProductsWorkflow(container).run({
@@ -1121,7 +1128,7 @@ medusaIntegrationTestRunner({
               }],
             },
           });
-          return { optionId: option.id, variantId: product.variants[0].id };
+          return { optionId: option.id, returnOptionId: returnOption.id, variantId: product.variants[0].id };
         }
 
         beforeEach(async () => {
@@ -1235,7 +1242,7 @@ medusaIntegrationTestRunner({
         );
 
         it("lets the company's administrators read, and return, a colleague's order one of them paid", async () => {
-          const { optionId, variantId } = await seedCheckout();
+          const { optionId, returnOptionId, variantId } = await seedCheckout();
           const approvals = container.resolve<ApprovalModuleService>('approval');
           const company = await api.get(`/store/companies/${companyId}`, headers);
           await approvals.updateApprovalSettings({
@@ -1278,7 +1285,7 @@ medusaIntegrationTestRunner({
           await createOrderFulfillmentWorkflow(container).run({
             input: { order_id: order.id, items: [{ id: itemId, quantity: 2 }] },
           });
-          const returnBody = { order_id: order.id, items: [{ id: itemId, quantity: 1 }], return_shipping: { option_id: optionId } };
+          const returnBody = { order_id: order.id, items: [{ id: itemId, quantity: 1 }], return_shipping: { option_id: returnOptionId } };
           const byAdmin = await api.post('/store/returns', returnBody, { ...headers, validateStatus: () => true });
           expect({ status: byAdmin.status, order: byAdmin.data.return?.order_id }).toEqual({ status: 200, order: order.id });
           expect(await returnCount(order.id)).toBe(1);

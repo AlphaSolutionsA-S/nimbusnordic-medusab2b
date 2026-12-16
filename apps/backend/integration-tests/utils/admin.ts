@@ -18,13 +18,16 @@ export const createAdminUser = async (adminHeaders, appContainer) => {
     email: "admin@medusa.js",
   });
 
-  const authIdentity = await authModule.createAuthIdentities({
-    provider_identities: [
-      {
-        provider: "emailpass",
-        entity_id: "admin@medusa.js",
-      },
-    ],
+  // The emailpass provider hashes the password itself, so createAdminSession can log in
+  // through the real auth route (scrypt-kdf is ESM-only from Medusa 2.24 and can't be required here).
+  const registered = await authModule.register("emailpass", {
+    body: { email: "admin@medusa.js", password: "somepassword" },
+  });
+  if (!registered.success || !registered.authIdentity) {
+    throw new Error(`Admin registration failed: ${registered.error}`);
+  }
+  const authIdentity = await authModule.updateAuthIdentities({
+    id: registered.authIdentity.id,
     app_metadata: {
       user_id: user.id,
     },
