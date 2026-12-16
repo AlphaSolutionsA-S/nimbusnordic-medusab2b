@@ -90,7 +90,7 @@ describe("middleware request headers (NIMBUS-175)", () => {
     expect(response.headers.get("x-middleware-request-x-next-intl-locale")).toBeNull()
   })
 
-  it("forwards no country for a segment that only contains a country code", async () => {
+  it("redirects a segment that only contains a country code, without forwarding a country", async () => {
     const { middleware } = await import("@/middleware")
     const request = new NextRequest("https://example.com/dkx/cart", {
       headers: { cookie: "_medusa_cache_id=abc", "x-storefront-country": "dk" },
@@ -98,7 +98,7 @@ describe("middleware request headers (NIMBUS-175)", () => {
 
     const response = await middleware(request)
 
-    expect(response.headers.get("x-middleware-next")).toBe("1")
+    expect(response.headers.get("location")).toBe("https://example.com/dk/dkx/cart")
     expect(response.headers.get("x-middleware-request-x-storefront-country")).toBeNull()
   })
 

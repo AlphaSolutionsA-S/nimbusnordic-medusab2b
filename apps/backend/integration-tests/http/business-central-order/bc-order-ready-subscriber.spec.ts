@@ -69,7 +69,6 @@ const CREATED: BCCreatedSalesOrder = {
 };
 
 medusaIntegrationTestRunner({
-  inApp: true,
   testSuite: ({ getContainer }) => {
     describe("business-central-order-ready subscriber", () => {
       let counter = 0;

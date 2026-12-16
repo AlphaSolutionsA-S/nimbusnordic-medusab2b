@@ -30,5 +30,5 @@ export async function refreshUiTranslationsForCountry(countryCode: string): Prom
     return
   }
   lastRefresh.set(locale, now)
-  revalidateTag(translationCacheTag(locale))
+  revalidateTag(translationCacheTag(locale), { expire: 0 })
 }

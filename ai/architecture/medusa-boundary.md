@@ -1,6 +1,6 @@
 # Medusa boundary
 
-Where our code meets Medusa (2.21.0, every `@medusajs/*` package in `apps/backend`) and vendor
+Where our code meets Medusa (2.24.2, every `@medusajs/*` package in `apps/backend`) and vendor
 packages; examples in the `medusa-backend` skill (`reference/medusa-boundary.md`,
 `reference/querying-data.md`).
 

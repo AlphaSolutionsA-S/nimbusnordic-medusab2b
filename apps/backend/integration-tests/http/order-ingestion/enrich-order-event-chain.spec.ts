@@ -61,7 +61,6 @@ async function createTestOrder(
 }
 
 medusaIntegrationTestRunner({
-  inApp: true,
   testSuite: ({ getContainer }) => {
     describe("order ingestion async event chain", () => {
       it("TC-1: enrichOrderWorkflow transitions order_ingestion_state to ready_for_business_central (happy path, direct workflow call)", async () => {

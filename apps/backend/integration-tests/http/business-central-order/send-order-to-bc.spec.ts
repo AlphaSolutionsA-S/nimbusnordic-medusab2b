@@ -138,7 +138,6 @@ function bcCustomer(currencyCode: string | null): BCCustomer {
 }
 
 medusaIntegrationTestRunner({
-  inApp: true,
   testSuite: ({ getContainer }) => {
     describe("sendOrderToBusinessCentralWorkflow", () => {
       let counter = 0;

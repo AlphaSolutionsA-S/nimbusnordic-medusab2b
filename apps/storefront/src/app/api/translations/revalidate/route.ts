@@ -74,6 +74,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Older than a refresh this process already applied; it must not reinstate older state.
     return reply(200, { revalidated: false, reason: "outdated" })
   }
-  revalidateTag(translationCacheTag(locale))
+  revalidateTag(translationCacheTag(locale), { expire: 0 })
   return reply(200, { revalidated: true })
 }

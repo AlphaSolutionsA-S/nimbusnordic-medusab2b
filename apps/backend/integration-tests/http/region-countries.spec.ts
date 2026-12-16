@@ -11,7 +11,6 @@ jest.setTimeout(300 * 1000);
 const PRE_EXISTING_COUNTRIES = ["gb", "de", "dk", "se", "fr", "es", "it"];
 
 medusaIntegrationTestRunner({
-  inApp: true,
   env: {
     JWT_SECRET: "supersecret",
   },

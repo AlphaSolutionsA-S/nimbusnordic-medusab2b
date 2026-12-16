@@ -108,7 +108,7 @@ const ProfileCard = ({ customer }: { customer: B2BCustomer }) => {
             <Input
               label={t("firstNameLabel")}
               name="first_name"
-              value={customerData.first_name}
+              value={customerData.first_name ?? ""}
               onChange={(e) =>
                 setCustomerData({
                   ...customerData,
@@ -122,7 +122,7 @@ const ProfileCard = ({ customer }: { customer: B2BCustomer }) => {
             <Input
               label={t("lastNameLabel")}
               name="last_name"
-              value={customerData.last_name}
+              value={customerData.last_name ?? ""}
               onChange={(e) =>
                 setCustomerData({
                   ...customerData,
@@ -140,7 +140,7 @@ const ProfileCard = ({ customer }: { customer: B2BCustomer }) => {
             <Input
               label={t("phoneLabel")}
               name="phone"
-              value={customerData.phone}
+              value={customerData.phone ?? ""}
               onChange={(e) =>
                 setCustomerData({ ...customerData, phone: e.target.value })
               }

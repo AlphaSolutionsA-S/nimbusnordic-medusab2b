@@ -57,7 +57,6 @@ function postedShipment(header: BCShipmentHeader): BCShipment {
 }
 
 medusaIntegrationTestRunner({
-  inApp: true,
   testSuite: ({ getContainer }) => {
     describe("shipment notice poll job", () => {
       let headers: BCShipmentHeader[];

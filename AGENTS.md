@@ -15,8 +15,8 @@ Payload CMS. pnpm 9.15 workspace (`apps/*`), Turborepo, Node 22+.
 
 |App|Path|Stack|
 |---|---|---|
-|Backend + Admin (`@b2b-starter/backend`)|`apps/backend`|Medusa 2.21.0, TypeScript (only `strictNullChecks`), PostgreSQL|
-|Storefront (`@b2b-starter/storefront`)|`apps/storefront`|Next.js 15.5, React 19, Medusa JS SDK, next-intl 4, TypeScript strict|
+|Backend + Admin (`@b2b-starter/backend`)|`apps/backend`|Medusa 2.24.2, TypeScript (only `strictNullChecks`), PostgreSQL|
+|Storefront (`@b2b-starter/storefront`)|`apps/storefront`|Next.js 16.5, React 19, Medusa JS SDK, next-intl 4, TypeScript strict|
 |CMS (`@dtc/cms`)|`apps/cms`|Payload 3.90 on Next.js 16, own PostgreSQL|
 
 Integrations: Business Central, an Azure Logic App calling `/orderapi/orders`, Stripe and PayPal.
@@ -387,7 +387,7 @@ No Redis: locks are in memory, not shared across instances (unverified in produc
 
 ## Medusa boundary (`ai/architecture/medusa-boundary.md`)
 
-Where our code meets Medusa (2.21.0, every `@medusajs/*` package in `apps/backend`) and vendor
+Where our code meets Medusa (2.24.2, every `@medusajs/*` package in `apps/backend`) and vendor
 packages; examples in the `medusa-backend` skill (`reference/medusa-boundary.md`,
 `reference/querying-data.md`).
 

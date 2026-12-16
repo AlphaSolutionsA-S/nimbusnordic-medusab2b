@@ -1,4 +1,4 @@
-import { isManual, type PaymentInfo } from "@/lib/constants"
+import { getPaymentInfo, isManual } from "@/lib/constants"
 import PaymentTest from "@/modules/checkout/components/payment-test"
 import Divider from "@/modules/common/components/divider"
 import Radio from "@/modules/common/components/radio"
@@ -11,17 +11,16 @@ type PaymentContainerProps = {
   paymentProviderId: string
   selectedPaymentOptionId: string | null
   disabled?: boolean
-  paymentInfoMap: Record<string, PaymentInfo>
 }
 
 const PaymentContainer: React.FC<PaymentContainerProps> = ({
   paymentProviderId,
   selectedPaymentOptionId,
-  paymentInfoMap,
   disabled = false,
 }) => {
   const tPaymentMethods = useTranslations("Common.paymentMethods")
   const isDevelopment = process.env.NODE_ENV === "development"
+  const paymentInfo = getPaymentInfo(paymentProviderId)
 
   return (
     <>
@@ -41,8 +40,8 @@ const PaymentContainer: React.FC<PaymentContainerProps> = ({
           <div className="flex items-center gap-x-4">
             <Radio checked={selectedPaymentOptionId === paymentProviderId} />
             <Text className="text-base-regular">
-              {paymentInfoMap[paymentProviderId]
-                ? tPaymentMethods(paymentInfoMap[paymentProviderId].titleKey)
+              {paymentInfo
+                ? tPaymentMethods(paymentInfo.titleKey)
                 : paymentProviderId}
             </Text>
             {isManual(paymentProviderId) && isDevelopment && (
@@ -50,7 +49,7 @@ const PaymentContainer: React.FC<PaymentContainerProps> = ({
             )}
           </div>
           <span className="justify-self-end text-ui-fg-base">
-            {paymentInfoMap[paymentProviderId]?.icon}
+            {paymentInfo?.icon}
           </span>
         </div>
         {isManual(paymentProviderId) && isDevelopment && (

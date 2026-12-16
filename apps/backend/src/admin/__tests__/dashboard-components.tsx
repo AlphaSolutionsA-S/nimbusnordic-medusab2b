@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Controller, FormProvider } from "react-hook-form";
 
 // Jest stand-in for `@medusajs/dashboard/components` (mapped in `jest.admin.config.js`): the real
 // package cannot load under jsdom and needs the dashboard's own providers. It renders each section
@@ -42,4 +43,23 @@ function StandInLayoutComposer({
 
 export const LayoutComposer = Object.assign(StandInLayoutComposer, {
   Entry: LayoutEntry,
+});
+
+// Plain stand-ins for the dashboard's JSON section and react-hook-form `Form` parts: they render
+// their children and wire fields through react-hook-form, without the dashboard's styling.
+export function JsonViewSection({ data }: { data: unknown }) {
+  return <pre data-testid="json-view-section">{JSON.stringify(data)}</pre>;
+}
+
+function Passthrough({ children }: { children?: ReactNode }) {
+  return <div>{children}</div>;
+}
+
+export const Form = Object.assign(FormProvider, {
+  Field: Controller,
+  Item: Passthrough,
+  Control: Passthrough,
+  Label: Passthrough,
+  Hint: Passthrough,
+  ErrorMessage: () => null,
 });

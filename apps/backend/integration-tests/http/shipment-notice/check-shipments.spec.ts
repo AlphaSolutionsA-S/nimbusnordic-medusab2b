@@ -66,7 +66,6 @@ function line(sequence: number, quantity: number, itemNumber = "ITEM-1"): BCShip
 }
 
 medusaIntegrationTestRunner({
-  inApp: true,
   testSuite: ({ getContainer }) => {
     describe("checkShipmentsWorkflow", () => {
       /** BC's posted shipments by id, as the next read returns them. */

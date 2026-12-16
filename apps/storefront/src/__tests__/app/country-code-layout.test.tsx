@@ -37,6 +37,10 @@ jest.mock("next-intl", () => {
   }
 })
 
+jest.mock("@/lib/data/regions", () => ({
+  getRegion: jest.fn(async (countryCode: string) => ({ id: `reg_${countryCode}` })),
+}))
+
 jest.mock("@/lib/data/ui-translations", () => ({
   getRuntimeMessages: jest.fn(async (locale: string) => ({
     locale,
@@ -197,5 +201,18 @@ describe("CountryLocaleLayout", () => {
     render(element)
 
     expect(screen.getByText("Welcome")).toBeInTheDocument()
+  })
+
+  it("returns not found for a country without a region", async () => {
+    const { getRegion } = jest.requireMock("@/lib/data/regions")
+    getRegion.mockResolvedValueOnce(null)
+
+    await expect(
+      CountryLocaleLayout({
+        children: <LocaleProbe />,
+        params: Promise.resolve({ countryCode: "zz" }),
+      })
+    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404")
+    expect(getRuntimeMessages).not.toHaveBeenCalledWith("zz")
   })
 })

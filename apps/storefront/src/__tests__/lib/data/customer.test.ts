@@ -200,7 +200,7 @@ describe("syncCompanyFromBusinessCentral", () => {
         },
       }
     )
-    expect(mockRevalidateTag).toHaveBeenCalledWith("customers")
+    expect(mockRevalidateTag).toHaveBeenCalledWith("customers", { expire: 0 })
   })
 
   it("contains a failed synchronization request", async () => {

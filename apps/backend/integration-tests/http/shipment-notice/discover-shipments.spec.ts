@@ -54,7 +54,6 @@ class FakeShipmentHeaders {
 }
 
 medusaIntegrationTestRunner({
-  inApp: true,
   testSuite: ({ getContainer }) => {
     describe("discoverShipmentsWorkflow", () => {
       let fake: FakeShipmentHeaders;

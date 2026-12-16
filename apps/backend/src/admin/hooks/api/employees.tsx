@@ -70,14 +70,14 @@ export const useCreateEmployee = (
           body: employee,
         }
       ),
-    onSuccess: (data: any, variables: any, context: any) => {
+    onSuccess: (data: any, variables: any, onMutateResult: any, context: any) => {
       queryClient.invalidateQueries({
         queryKey: employeeQueryKey.list(companyId),
       });
       queryClient.invalidateQueries({
         queryKey: companyQueryKey.detail(companyId),
       });
-      options?.onSuccess?.(data, variables, context);
+      options?.onSuccess?.(data, variables, onMutateResult, context);
     },
     ...options,
   });
@@ -106,14 +106,14 @@ export const useUpdateEmployee = (
           body: employee,
         }
       ),
-    onSuccess: (data: any, variables: any, context: any) => {
+    onSuccess: (data: any, variables: any, onMutateResult: any, context: any) => {
       queryClient.invalidateQueries({
         queryKey: employeeQueryKey.detail(employeeId),
       });
       queryClient.invalidateQueries({
         queryKey: employeeQueryKey.list(companyId),
       });
-      options?.onSuccess?.(data, variables, context);
+      options?.onSuccess?.(data, variables, onMutateResult, context);
     },
     ...options,
   });
@@ -145,14 +145,14 @@ export const useDeleteEmployee = (
           },
         }
       ),
-    onSuccess: (data: any, variables: any, context: any) => {
+    onSuccess: (data: any, variables: any, onMutateResult: any, context: any) => {
       queryClient.invalidateQueries({
         queryKey: employeeQueryKey.list(companyId),
       });
       queryClient.invalidateQueries({
         queryKey: companyQueryKey.detail(companyId),
       });
-      options?.onSuccess?.(data, variables, context);
+      options?.onSuccess?.(data, variables, onMutateResult, context);
     },
     ...options,
   });

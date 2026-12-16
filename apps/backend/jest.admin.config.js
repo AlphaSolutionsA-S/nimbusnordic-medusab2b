@@ -23,6 +23,9 @@ module.exports = {
       },
     ],
   },
+  // @medusajs/ui imports @tanstack/react-table v9, which ships only ES modules, so @tanstack
+  // packages (also inside pnpm's .pnpm store) are transformed instead of skipped.
+  transformIgnorePatterns: ["/node_modules/(?!\\.pnpm/|@tanstack/)"],
   moduleFileExtensions: ["ts", "tsx", "js", "json"],
   setupFilesAfterEnv: ["<rootDir>/src/admin/__tests__/setup.ts"],
 };

@@ -14,7 +14,6 @@ jest.setTimeout(180_000);
 const DAY = 86_400_000;
 
 medusaIntegrationTestRunner({
-  inApp: true,
   env: { JWT_SECRET: "supersecret" },
   testSuite: ({ api, getContainer }) => {
     let auth: { headers: Record<string, string> };

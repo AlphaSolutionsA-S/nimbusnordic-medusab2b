@@ -1,6 +1,6 @@
 "use client"
 
-import { isStripeLike, paymentInfoMap } from "@/lib/constants"
+import { getPaymentInfo, isCardPayment, isStripeLike } from "@/lib/constants"
 import { initiatePaymentSession } from "@/lib/data/cart"
 import { useCustomerErrorMessage } from "@/lib/hooks/use-customer-error-message"
 import ErrorMessage from "@/modules/checkout/components/error-message"
@@ -12,11 +12,10 @@ import { ApprovalStatusType } from "@/types"
 import { RadioGroup } from "@headlessui/react"
 import { CheckCircleSolid, CreditCard } from "@medusajs/icons"
 import { Container, Heading, Text, clx } from "@medusajs/ui"
-import { CardElement } from "@stripe/react-stripe-js"
-import { StripeCardElementOptions } from "@stripe/stripe-js"
+import { PaymentElement } from "@stripe/react-stripe-js"
 import { useTranslations } from "next-intl"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useContext, useEffect, useMemo, useState } from "react"
+import { useCallback, useContext, useEffect, useState } from "react"
 
 const Payment = ({
   cart,
@@ -34,11 +33,12 @@ const Payment = ({
 
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [cardBrand, setCardBrand] = useState<string | null>(null)
+  const [stripeMethodType, setStripeMethodType] = useState<string | null>(null)
   const [cardComplete, setCardComplete] = useState(false)
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(
     activeSession?.provider_id ?? ""
   )
+  const selectedPaymentInfo = getPaymentInfo(selectedPaymentMethod)
 
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -55,23 +55,6 @@ const Payment = ({
 
   const paymentReady =
     (activeSession && cart?.shipping_methods.length !== 0) || paidByGiftcard
-
-  const useOptions: StripeCardElementOptions = useMemo(() => {
-    return {
-      style: {
-        base: {
-          fontFamily: "Inter, sans-serif",
-          color: "#424270",
-          "::placeholder": {
-            color: "rgb(107 114 128)",
-          },
-        },
-      },
-      classes: {
-        base: "pt-3 pb-1 block w-full h-11 px-4 mt-0 bg-ui-bg-field border rounded-md appearance-none focus:outline-none focus:ring-0 focus:shadow-borders-interactive-with-active border-ui-border-base hover:bg-ui-bg-field-hover transition-all duration-300 ease-in-out",
-      },
-    }
-  }, [])
 
   const createQueryString = useCallback(
     (name: string, value: string) => {
@@ -168,7 +151,6 @@ const Payment = ({
                   .map((paymentMethod) => {
                     return (
                       <PaymentContainer
-                        paymentInfoMap={paymentInfoMap}
                         paymentProviderId={paymentMethod.id}
                         key={paymentMethod.id}
                         selectedPaymentOptionId={selectedPaymentMethod}
@@ -176,21 +158,23 @@ const Payment = ({
                     )
                   })}
               </RadioGroup>
-              {stripeReady && selectedPaymentMethod === "pp_stripe_stripe" && (
+              {stripeReady && isCardPayment(selectedPaymentMethod) && (
                 <div className="mt-5 transition-all duration-150 ease-in-out">
                   <Text className="txt-medium-plus text-ui-fg-base mb-1">
                     {t("enterCardDetailsLabel")}
                   </Text>
 
-                  <CardElement
-                    options={useOptions as StripeCardElementOptions}
+                  {/* Shows the payment methods the Stripe account has turned on, such as cards, wallets and bank redirects. */}
+                  <PaymentElement
+                    options={{ layout: "accordion" }}
                     onChange={(e) => {
-                      setCardBrand(
-                        e.brand &&
-                          e.brand.charAt(0).toUpperCase() + e.brand.slice(1)
-                      )
-                      setError(e.error?.message || null)
+                      setStripeMethodType(e.value.type)
+                      setError(null)
                       setCardComplete(e.complete)
+                    }}
+                    onLoadError={(e) => {
+                      setCardComplete(false)
+                      setError(toCustomerMessage(e.error, "checkout.payment-element"))
                     }}
                   />
                 </div>
@@ -221,8 +205,7 @@ const Payment = ({
               onClick={handleSubmit}
               isLoading={isLoading}
               disabled={
-                (selectedPaymentMethod === "pp_stripe_stripe" &&
-                  !cardComplete) ||
+                (isCardPayment(selectedPaymentMethod) && !cardComplete) ||
                 (!selectedPaymentMethod && !paidByGiftcard)
               }
               data-testid="submit-payment-button"
@@ -242,10 +225,8 @@ const Payment = ({
                   className="txt-medium text-ui-fg-subtle"
                   data-testid="payment-method-summary"
                 >
-                  {paymentInfoMap[selectedPaymentMethod]
-                    ? tPaymentMethods(
-                        paymentInfoMap[selectedPaymentMethod].titleKey
-                      )
+                  {selectedPaymentInfo
+                    ? tPaymentMethods(selectedPaymentInfo.titleKey)
                     : selectedPaymentMethod}
                 </Text>
               </div>
@@ -255,17 +236,15 @@ const Payment = ({
                   data-testid="payment-details-summary"
                 >
                   <Container className="flex items-center h-7 w-fit p-2 bg-ui-button-neutral-hover">
-                    {paymentInfoMap[selectedPaymentMethod]?.icon || (
+                    {getPaymentInfo(selectedPaymentMethod)?.icon || (
                       <CreditCard />
                     )}
                   </Container>
                   <Text>
-                    {isStripeLike(selectedPaymentMethod) && cardBrand
-                      ? cardBrand
-                      : paymentInfoMap[selectedPaymentMethod] &&
-                        tPaymentMethods(
-                          paymentInfoMap[selectedPaymentMethod].titleKey
-                        )}
+                    {isStripeLike(selectedPaymentMethod) && stripeMethodType
+                      ? formatStripeMethodType(stripeMethodType)
+                      : selectedPaymentInfo &&
+                        tPaymentMethods(selectedPaymentInfo.titleKey)}
                   </Text>
                 </div>
               </div>
@@ -287,6 +266,12 @@ const Payment = ({
       </div>
     </Container>
   )
+}
+
+// Turns a Stripe payment method type, such as `card` or `apple_pay`, into a label.
+const formatStripeMethodType = (type: string) => {
+  const label = type.replace(/_/g, " ")
+  return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
 export default Payment

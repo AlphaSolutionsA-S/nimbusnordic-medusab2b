@@ -26,7 +26,6 @@ const COLLECTOR_ID = "employee-invitation-spec-collector";
 type Headers = { headers: Record<string, string> };
 
 medusaIntegrationTestRunner({
-  inApp: true,
   env: { JWT_SECRET: "supersecret", STORE_CORS: "https://shop.example.test" },
   testSuite: ({ api, getContainer }) => {
     let container: MedusaContainer;

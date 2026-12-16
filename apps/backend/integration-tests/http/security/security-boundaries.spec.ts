@@ -47,7 +47,6 @@ import {
 jest.setTimeout(120_000);
 
 medusaIntegrationTestRunner({
-  inApp: true,
   env: { JWT_SECRET: 'supersecret' },
   testSuite: ({ api, getContainer }) => {
     let container: MedusaContainer;

@@ -25,7 +25,6 @@ type Headers = { headers: Record<string, string> };
 const noThrow = { validateStatus: () => true };
 
 medusaIntegrationTestRunner({
-  inApp: true,
   env: { JWT_SECRET: "supersecret" },
   testSuite: ({ api, getContainer }) => {
     let container: MedusaContainer;

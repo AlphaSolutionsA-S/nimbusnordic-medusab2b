@@ -1,5 +1,5 @@
 import { CORE_LAYOUT_IDS } from "@medusajs/admin-shared";
-import { LayoutComposer } from "@medusajs/dashboard/components";
+import { JsonViewSection, LayoutComposer } from "@medusajs/dashboard/components";
 import { CheckCircleSolid } from "@medusajs/icons";
 import {
   Button,
@@ -13,7 +13,6 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { JsonViewSection } from "../../../components/common/json-view-section";
 import { useOrderPreview } from "../../../hooks/api";
 import {
   useQuote,

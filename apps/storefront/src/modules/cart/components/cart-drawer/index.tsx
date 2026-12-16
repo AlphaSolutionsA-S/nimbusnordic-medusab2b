@@ -32,7 +32,7 @@ const CartDrawer = ({
 }: CartDrawerProps) => {
   const t = useTranslations("Cart.cartDrawer")
   const locale = useLocale()
-  const [activeTimer, setActiveTimer] = useState<NodeJS.Timer | undefined>(
+  const [activeTimer, setActiveTimer] = useState<NodeJS.Timeout | undefined>(
     undefined
   )
   const [isOpen, setIsOpen] = useState(false)

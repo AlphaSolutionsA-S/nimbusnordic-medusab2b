@@ -1,6 +1,6 @@
 # Medusa backend: Nimbus Nordic
 
-App `apps/backend` (`@b2b-starter/backend`), Medusa 2.21.0, Postgres (`DATABASE_URL`). Layers, module
+App `apps/backend` (`@b2b-starter/backend`), Medusa 2.24.2, Postgres (`DATABASE_URL`). Layers, module
 registry and boundaries are Tier 0 (`ai/architecture/`); this file adds what the skill can't know.
 
 - Config: `apps/backend/medusa-config.ts` registers the six custom modules and the core notification

@@ -43,7 +43,7 @@ describe("POST /api/translations/revalidate", () => {
     expect(await response.json()).toEqual({ revalidated: true })
     const nextCache = require("next/cache")
     expect(nextCache.revalidateTag).toHaveBeenCalledTimes(1)
-    expect(nextCache.revalidateTag).toHaveBeenCalledWith("ui-translations:da")
+    expect(nextCache.revalidateTag).toHaveBeenCalledWith("ui-translations:da", { expire: 0 })
   })
 
   it.each([

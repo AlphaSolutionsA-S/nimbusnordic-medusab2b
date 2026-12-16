@@ -19,7 +19,6 @@ const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const DECIMAL = /^[1-9]\d*$/;
 
 medusaIntegrationTestRunner({
-  inApp: true,
   testSuite: ({ api, getContainer, dbConnection }) => {
     describe("GET /orderapi/shipment-notices", () => {
       let container: MedusaContainer;

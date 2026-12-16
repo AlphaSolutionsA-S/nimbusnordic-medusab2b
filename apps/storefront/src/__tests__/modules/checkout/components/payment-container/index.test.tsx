@@ -1,7 +1,6 @@
 import { RadioGroup } from "@headlessui/react"
 import { render, screen } from "@testing-library/react"
 
-import { paymentInfoMap } from "@/lib/constants"
 import PaymentContainer from "@/modules/checkout/components/payment-container"
 
 describe("PaymentContainer", () => {
@@ -10,7 +9,6 @@ describe("PaymentContainer", () => {
       <RadioGroup>
         <PaymentContainer
           paymentProviderId="pp_system_default"
-          paymentInfoMap={paymentInfoMap}
           selectedPaymentOptionId={null}
         />
       </RadioGroup>
@@ -24,7 +22,6 @@ describe("PaymentContainer", () => {
       <RadioGroup>
         <PaymentContainer
           paymentProviderId="pp_unknown"
-          paymentInfoMap={paymentInfoMap}
           selectedPaymentOptionId={null}
         />
       </RadioGroup>

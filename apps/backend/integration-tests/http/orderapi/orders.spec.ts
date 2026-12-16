@@ -78,7 +78,6 @@ const countryTestAddress = {
 };
 
 medusaIntegrationTestRunner({
-  inApp: true,
   testSuite: ({ api, getContainer }) => {
     describe("POST /orderapi/orders", () => {
       it("TC-1: accepts a valid order for a known customer and returns 201 with the real order id (happy path)", async () => {

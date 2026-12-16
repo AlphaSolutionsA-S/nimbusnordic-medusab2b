@@ -40,7 +40,6 @@ function deferred<T>() {
 }
 
 medusaIntegrationTestRunner({
-  inApp: true,
   env: {
     JWT_SECRET,
     COOKIE_SECRET: "nimbus158-synthetic-cookie",

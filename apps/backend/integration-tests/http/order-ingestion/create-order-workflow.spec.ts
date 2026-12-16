@@ -83,7 +83,6 @@ async function listOrdersForExternalNumber(
   (`err.type || err.name`) to map these to 404/422 — see the route's HTTP tests.
 */
 medusaIntegrationTestRunner({
-  inApp: true,
   testSuite: ({ getContainer }) => {
     describe("createOrderFromCanonicalPayloadWorkflow", () => {
       it("TC-1: creates a header-only order, links it to the matched company, and records the external reference (happy path)", async () => {

@@ -1,6 +1,6 @@
 "use client"
 
-import { isManual, isPaypal, isStripeLike } from "@/lib/constants"
+import { isAdyen, isManual, isPaypal, isStripeLike } from "@/lib/constants"
 import { createCartApproval, placeOrder } from "@/lib/data/cart"
 import { useCustomerErrorMessage } from "@/lib/hooks/use-customer-error-message"
 import { logCustomerError } from "@/lib/util/customer-error"
@@ -14,7 +14,9 @@ import { useTranslations } from "next-intl"
 import { OnApproveActions, OnApproveData } from "@paypal/paypal-js"
 import { PayPalButtons, usePayPalScriptReducer } from "@paypal/react-paypal-js"
 import { useElements, useStripe } from "@stripe/react-stripe-js"
+import { useParams } from "next/navigation"
 import React, { useState } from "react"
+import AdyenPaymentButton from "./adyen-payment-button"
 
 type PaymentButtonProps = {
   cart: B2BCart
@@ -71,6 +73,14 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
     case isStripeLike(paymentSession?.provider_id):
       return (
         <StripePaymentButton
+          notReady={notReady}
+          cart={cart}
+          data-testid={dataTestId}
+        />
+      )
+    case isAdyen(paymentSession?.provider_id):
+      return (
+        <AdyenPaymentButton
           notReady={notReady}
           cart={cart}
           data-testid={dataTestId}
@@ -197,43 +207,44 @@ const StripePaymentButton = ({
 
   const stripe = useStripe()
   const elements = useElements()
-  const card = elements?.getElement("card")
-
-  const session = cart.payment_collection?.payment_sessions?.find(
-    (s) => s.status === "pending"
-  )
+  const { countryCode } = useParams()
 
   const disabled = !stripe || !elements ? true : false
 
   const handlePayment = async () => {
     setSubmitting(true)
 
-    if (!stripe || !elements || !card || !cart) {
+    if (!stripe || !elements || !cart) {
       setSubmitting(false)
       return
     }
 
     await stripe
-      .confirmCardPayment(session?.data.client_secret as string, {
-        payment_method: {
-          card: card,
-          billing_details: {
-            name:
-              cart.billing_address?.first_name +
-              " " +
-              cart.billing_address?.last_name,
-            address: {
-              city: cart.billing_address?.city ?? undefined,
-              country: cart.billing_address?.country_code ?? undefined,
-              line1: cart.billing_address?.address_1 ?? undefined,
-              line2: cart.billing_address?.address_2 ?? undefined,
-              postal_code: cart.billing_address?.postal_code ?? undefined,
-              state: cart.billing_address?.province ?? undefined,
+      .confirmPayment({
+        elements,
+        confirmParams: {
+          // Methods that leave the site, such as iDEAL or Klarna, return the customer here to place the order.
+          return_url: `${window.location.origin}/api/payment-return?cart_id=${cart.id}&country_code=${countryCode}`,
+          payment_method_data: {
+            billing_details: {
+              name:
+                cart.billing_address?.first_name +
+                " " +
+                cart.billing_address?.last_name,
+              address: {
+                city: cart.billing_address?.city ?? undefined,
+                country: cart.billing_address?.country_code ?? undefined,
+                line1: cart.billing_address?.address_1 ?? undefined,
+                line2: cart.billing_address?.address_2 ?? undefined,
+                postal_code: cart.billing_address?.postal_code ?? undefined,
+                state: cart.billing_address?.province ?? undefined,
+              },
+              email: cart.email,
+              phone: cart.billing_address?.phone ?? undefined,
             },
-            email: cart.email,
-            phone: cart.billing_address?.phone ?? undefined,
           },
         },
+        redirect: "if_required",
       })
       .then(({ error, paymentIntent }) => {
         if (error) {
@@ -264,6 +275,12 @@ const StripePaymentButton = ({
         }
 
         return
+      })
+      .catch((error) => {
+        setErrorMessage(toCustomerMessage(error, "checkout.stripe-confirm"))
+      })
+      .finally(() => {
+        setSubmitting(false)
       })
   }
 

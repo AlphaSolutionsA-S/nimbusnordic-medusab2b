@@ -44,13 +44,13 @@ describe("refreshUiTranslationsForCountry", () => {
     await load().refreshUiTranslationsForCountry("dk")
 
     expect(revalidateTag).toHaveBeenCalledTimes(1)
-    expect(revalidateTag).toHaveBeenCalledWith("ui-translations:da")
+    expect(revalidateTag).toHaveBeenCalledWith("ui-translations:da", { expire: 0 })
   })
 
   it("invalidates a ninth published language", async () => {
     await load().refreshUiTranslationsForCountry("nl")
 
-    expect(revalidateTag).toHaveBeenCalledWith("ui-translations:nl")
+    expect(revalidateTag).toHaveBeenCalledWith("ui-translations:nl", { expire: 0 })
   })
 
   it.each([["zz"], ["se"], ["zz/../anything"], ["da"], [""], ["ui-translations:en"]])(
@@ -93,6 +93,6 @@ describe("refreshUiTranslationsForCountry", () => {
     await (mod as Refresh).refreshUiTranslationsForCountry("nl")
 
     expect(revalidateTag).toHaveBeenCalledTimes(1)
-    expect(revalidateTag).toHaveBeenCalledWith("ui-translations:sv")
+    expect(revalidateTag).toHaveBeenCalledWith("ui-translations:sv", { expire: 0 })
   })
 })

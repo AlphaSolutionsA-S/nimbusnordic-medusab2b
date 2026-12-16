@@ -22,7 +22,7 @@ import {
 export const retrieveCustomer = async (): Promise<B2BCustomer | null> => {
   const authHeaders = await getAuthHeaders()
 
-  if (!authHeaders) return null
+  if (!("authorization" in authHeaders)) return null
 
   const headers = {
     ...authHeaders,
@@ -56,7 +56,7 @@ export const updateCustomer = async (body: HttpTypes.StoreUpdateCustomer) => {
     .catch(medusaError)
 
   const cacheTag = await getCacheTag("customers")
-  revalidateTag(cacheTag)
+  revalidateTag(cacheTag, { expire: 0 })
 
   return updateRes
 }
@@ -95,7 +95,7 @@ export const syncCompanyFromBusinessCentral = async (): Promise<void> => {
     )
 
     const customerCacheTag = await getCacheTag("customers")
-    revalidateTag(customerCacheTag)
+    revalidateTag(customerCacheTag, { expire: 0 })
   } catch {
     console.warn("Business Central company sync request failed after login")
   }
@@ -149,7 +149,7 @@ export async function signup(_currentState: unknown, formData: FormData) {
     const createdEmployee = createdCompany.employees?.[0]
 
     const cacheTag = await getCacheTag("customers")
-    revalidateTag(cacheTag)
+    revalidateTag(cacheTag, { expire: 0 })
 
     return {
       customer: createdCustomer,
@@ -181,7 +181,7 @@ export async function login(_currentState: unknown, formData: FormData) {
             getCacheTag("carts"),
           ])
 
-        revalidateTag(customerCacheTag)
+        revalidateTag(customerCacheTag, { expire: 0 })
 
         // The cookie cart is read with the new account's token. A cart this
         // account may not use (another account's, no longer verified, or
@@ -195,8 +195,8 @@ export async function login(_currentState: unknown, formData: FormData) {
           await removeCartId()
         }
 
-        revalidateTag(productsCacheTag)
-        revalidateTag(cartsCacheTag)
+        revalidateTag(productsCacheTag, { expire: 0 })
+        revalidateTag(cartsCacheTag, { expire: 0 })
       })
   } catch (error: any) {
     return error.toString()
@@ -219,10 +219,10 @@ export async function signout(countryCode: string, customerId: string) {
       getCacheTag("carts"),
     ])
 
-  revalidateTag(authCacheTag)
-  revalidateTag(customerCacheTag)
-  revalidateTag(productsCacheTag)
-  revalidateTag(cartsCacheTag)
+  revalidateTag(authCacheTag, { expire: 0 })
+  revalidateTag(customerCacheTag, { expire: 0 })
+  revalidateTag(productsCacheTag, { expire: 0 })
+  revalidateTag(cartsCacheTag, { expire: 0 })
 
   redirect(`/${countryCode}/account`)
 }
@@ -252,7 +252,7 @@ export const addCustomerAddress = async (
     .createAddress(address, {}, headers)
     .then(async () => {
       const cacheTag = await getCacheTag("customers")
-      revalidateTag(cacheTag)
+      revalidateTag(cacheTag, { expire: 0 })
       return { success: true, error: null }
     })
     .catch((err) => {
@@ -271,7 +271,7 @@ export const deleteCustomerAddress = async (
     .deleteAddress(addressId, headers)
     .then(async () => {
       const cacheTag = await getCacheTag("customers")
-      revalidateTag(cacheTag)
+      revalidateTag(cacheTag, { expire: 0 })
       return { success: true, error: null }
     })
     .catch((err) => {
@@ -306,7 +306,7 @@ export const updateCustomerAddress = async (
     .updateAddress(addressId, address, {}, headers)
     .then(async () => {
       const cacheTag = await getCacheTag("customers")
-      revalidateTag(cacheTag)
+      revalidateTag(cacheTag, { expire: 0 })
       return { success: true, error: null }
     })
     .catch((err) => {

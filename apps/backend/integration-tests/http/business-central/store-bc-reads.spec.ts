@@ -92,7 +92,6 @@ const returnReasons: BCReturnReason[] = [{ id: "DAMAGED", description: "Damaged"
 const unexpectedCall = new Error("unexpected Business Central call");
 
 medusaIntegrationTestRunner({
-  inApp: true,
   env: {
     JWT_SECRET: "supersecret",
   },

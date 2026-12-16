@@ -37,7 +37,7 @@ describe.each([
     expect(fields).toEqual(expect.arrayContaining([
       "draft_order_id", "customer.email", "customer.phone", "customer.first_name",
       "customer.last_name", "customer.employee.spending_limit", "customer.employee.is_admin",
-      "messages.*", "draft_order.items.variant.product.*",
+      "messages.*", "draft_order.items.variant.*",
     ]));
   });
 

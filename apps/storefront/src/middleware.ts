@@ -24,24 +24,35 @@ export async function getRegionMap(cacheId: string) {
     !regionMap.keys().next().value ||
     regionMapUpdated < Date.now() - 3600 * 1000
   ) {
-    // Fetch regions from Medusa. We can't use the JS client here because middleware is running on Edge and the client needs a Node environment.
-    const { regions } = await fetch(`${BACKEND_URL}/store/regions`, {
-      headers: {
-        "x-publishable-api-key": PUBLISHABLE_API_KEY!,
-      },
-      next: {
-        revalidate: 3600,
-        tags: [`regions-${cacheId}`],
-      },
-    }).then(async (response) => {
-      const json = await response.json()
+    let regions: HttpTypes.StoreRegion[] | undefined
 
-      if (!response.ok) {
-        throw new Error(json.message)
+    try {
+      // Fetch regions from Medusa. We can't use the JS client here because middleware is running on Edge and the client needs a Node environment.
+      ;({ regions } = await fetch(`${BACKEND_URL}/store/regions`, {
+        headers: {
+          "x-publishable-api-key": PUBLISHABLE_API_KEY!,
+        },
+        next: {
+          revalidate: 3600,
+          tags: [`regions-${cacheId}`],
+        },
+      }).then(async (response) => {
+        const json = await response.json()
+
+        if (!response.ok) {
+          throw new Error(json.message)
+        }
+
+        return json
+      }))
+    } catch (error) {
+      // Keep using the regions we have until the backend is back, so an outage doesn't break every page
+      if (regionMap.size) {
+        return regionMap
       }
 
-      return json
-    })
+      throw error
+    }
 
     if (!regions?.length) {
       throw new Error(
@@ -50,12 +61,14 @@ export async function getRegionMap(cacheId: string) {
     }
 
     // Create a map of country codes to regions.
+    const newRegionMap = new Map<string, HttpTypes.StoreRegion>()
     regions.forEach((region: HttpTypes.StoreRegion) => {
       region.countries?.forEach((c) => {
-        regionMapCache.regionMap.set(c.iso_2 ?? "", region)
+        newRegionMap.set(c.iso_2 ?? "", region)
       })
     })
 
+    regionMapCache.regionMap = newRegionMap
     regionMapCache.regionMapUpdated = Date.now()
   }
 
@@ -63,9 +76,8 @@ export async function getRegionMap(cacheId: string) {
 }
 
 /**
- * Fetches regions from Medusa and sets the region cookie.
- * @param request
- * @param response
+ * Resolves the country code from the URL, falling back to the store default.
+ * Not IP-based, so crawlers and AI agents get a stable redirect.
  */
 export async function getCountryCode(
   request: NextRequest,
@@ -74,17 +86,10 @@ export async function getCountryCode(
   try {
     let countryCode
 
-    const vercelCountryCode = (
-      request.headers.get("x-vercel-ip-country") ||
-      request.headers.get("cf-ipcountry")
-    )?.toLowerCase()
-
     const urlCountryCode = request.nextUrl.pathname.split("/")[1]?.toLowerCase()
 
     if (urlCountryCode && regionMap.has(urlCountryCode)) {
       countryCode = urlCountryCode
-    } else if (vercelCountryCode && regionMap.has(vercelCountryCode)) {
-      countryCode = vercelCountryCode
     } else if (regionMap.has(DEFAULT_REGION)) {
       countryCode = DEFAULT_REGION
     } else if (regionMap.keys().next().value) {
@@ -142,13 +147,17 @@ export async function middleware(request: NextRequest) {
   const countryCode = regionMap && (await getCountryCode(request, regionMap))
 
   const urlHasCountryCode =
-    countryCode && request.nextUrl.pathname.split("/")[1].includes(countryCode)
+    countryCode &&
+    request.nextUrl.pathname.split("/")[1]?.toLowerCase() === countryCode
 
-  // check if one of the country codes is in the url
-  if (urlHasCountryCode && (!cartId || cartIdCookie) && cacheIdCookie) {
-    // Only the exact segment: the layout reads the same segment from its params, so both resolve
-    // the same language. A longer segment that merely contains the code gets the default.
-    if (request.nextUrl.pathname.split("/")[1] === countryCode) {
+  const isRoot = request.nextUrl.pathname === "/" && countryCode && !cartId
+
+  // Serve the page directly instead of redirecting to set the cache cookie, and
+  // serve the default region at "/", so cookieless agents and crawlers get content.
+  if (countryCode && ((urlHasCountryCode && (!cartId || cartIdCookie)) || isRoot)) {
+    // Only the exact segment (or the rewrite target at "/"): the layout reads the same segment
+    // from its params, so both resolve the same language.
+    if (isRoot || request.nextUrl.pathname.split("/")[1] === countryCode) {
       requestHeaders.set(STOREFRONT_COUNTRY_HEADER, countryCode)
     }
 
@@ -157,23 +166,23 @@ export async function middleware(request: NextRequest) {
       searchParams.get("livePreview") === "true"
     ) {
       requestHeaders.set("x-payload-live-preview", "true")
-
-      return NextResponse.next({
-        request: {
-          headers: requestHeaders,
-        },
-      })
     }
 
-    return NextResponse.next({
-      request: {
-        headers: requestHeaders,
-      },
-    })
+    const init = { request: { headers: requestHeaders } }
+    const pageResponse = isRoot
+      ? NextResponse.rewrite(new URL(`/${countryCode}`, request.url), init)
+      : NextResponse.next(init)
+    if (!cacheIdCookie) {
+      pageResponse.cookies.set("_medusa_cache_id", cacheId, {
+        maxAge: 60 * 60 * 24,
+      })
+    }
+    return pageResponse
   }
 
-  // check if the url is a static asset
-  if (request.nextUrl.pathname.includes(".")) {
+  // check if the url is a static asset: a file name only, like /robots.txt.
+  // A "." in an earlier segment, like /old-page.html/store, is a page.
+  if (/\.[a-z0-9]+$/i.test(request.nextUrl.pathname)) {
     // Forward the overwritten headers so a client-supplied pathname header never passes through.
     return NextResponse.next({
       request: {
@@ -205,6 +214,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|images|assets|png|svg|jpg|jpeg|gif|webp).*)",
+    "/((?!api/|ucp/|buy/|\\.well-known/|_next/static|_next/image|favicon.ico|images/|assets/|.*\\.(?:png|svg|jpg|jpeg|gif|webp)$).*)",
   ],
 }

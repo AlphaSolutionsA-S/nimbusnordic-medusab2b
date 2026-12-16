@@ -16,7 +16,6 @@ const email = 'recovery@example.test';
 const password = 'replacement-password';
 
 medusaIntegrationTestRunner({
-  inApp: true,
   env: { JWT_SECRET: secret, STORE_CORS: 'https://shop.example.test' },
   testSuite: ({ api, getContainer }) => {
     let container: MedusaContainer;

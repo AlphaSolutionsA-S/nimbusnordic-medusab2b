@@ -16,12 +16,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default async function Checkout({
-  searchParams,
-}: {
-  searchParams?: { [key: string]: string | string[] | undefined }
+export default async function Checkout(props: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
-  const cartId = searchParams?.cartId as string
+  const searchParams = await props.searchParams
+  const cartId = searchParams.cartId as string
   const lookup = await lookupCart(cartId)
 
   if (lookup.status === "unavailable") {
