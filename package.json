@@ -26,7 +26,12 @@
   "pnpm": {
     "overrides": {
       "@types/react": "^19.3.3",
-      "@types/react-dom": "^19.3.0"
+      "@types/react-dom": "^19.3.0",
+      "monaco-editor>dompurify": "^3.5.0",
+      "@lexical/headless>happy-dom": "^21.0.4",
+      "payload>undici": "^7.30.1",
+      "@mapbox/node-pre-gyp>tar": "^8.0.2",
+      "@rollup/pluginutils>rollup": "^4.59.0"
     },
     "packageExtensions": {
       "@hookform/resolvers@3": {
